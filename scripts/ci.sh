@@ -14,6 +14,8 @@ fi
 [ "$(uname -m)" != x86_64 ] || export BLOOD_CPU="${BLOOD_CPU:-generic}"
 
 version="$(scripts/version.sh)"
+# Blood refuses a package directory with a symlink in it; drop an earlier run's.
+rm -rf build/bin build/stage
 blood --version
 blood test ${test_args[@]+"${test_args[@]}"}
 blood check

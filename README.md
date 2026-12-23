@@ -78,9 +78,12 @@ export PATH="$PWD/bloodpints-0.1.0-linux-x86_64/bin:$PATH"
 
 ```sh
 scripts/install_blood.sh ~/blood-0.0.19 && export PATH="$HOME/blood-0.0.19:$PATH"
-blood build bloodpints.main --release -o bin/bloodpints
-ln -s bloodpints bin/pints_caller
+blood build bloodpints.main --release -o ~/.local/bin/bloodpints
+ln -s bloodpints ~/.local/bin/pints_caller
 ```
+
+Keep the symlink outside the checkout: Blood will not load a package directory
+that contains one.
 
 Linux needs Clang 16 or newer to build. On x86-64 set `BLOOD_CPU=generic` to get
 a binary that runs on any x86-64 CPU. With glibc older than 2.34, also
