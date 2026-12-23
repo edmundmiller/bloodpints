@@ -3,13 +3,15 @@
 #
 # Usage: parity.sh [case-name-substring]
 #   BLOODPINTS=/path/to/binary  use this build instead of building one
-#   NASCENT_BLOOD=dir           d0-data root, for the cases too large to commit
+#   NASCENT_BLOOD=dir           fetch_fixtures.sh output, for the inputs too large to commit
 #   THREADS=n                   override --thread in every case
 #   KEEP=dir                    keep each case's outputs under dir/<case>
+#   REQUIRE_ALL=1               fail if any case is skipped for a missing input
 set -uo pipefail
 pkg="$(cd "$(dirname "$0")/.." && pwd)"
 golden="$pkg/golden"
 data="${NASCENT_BLOOD:-$HOME/data/nascent-blood}"
+. "$pkg/scripts/sha256.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -71,7 +73,7 @@ for dir in "$golden"/*/; do
             skipped=$((skipped + 1))
             continue
         fi
-        if [ "$(shasum -a 256 "$source" | cut -d' ' -f1)" != "$digest" ]; then
+        if [ "$(sha256_of "$source")" != "$digest" ]; then
             report FAIL "$name" "input checksum"
             continue
         fi
@@ -124,4 +126,5 @@ for dir in "$golden"/*/; do
     done
 done
 echo "parity: $passed passed, $failed failed, $skipped skipped"
+[ -z "${REQUIRE_ALL:-}" ] || [ "$skipped" = 0 ] || exit 1
 [ "$failed" = 0 ]
