@@ -4,7 +4,7 @@ namespace bloodpints
 priv const PINTS_VERSION: str = "1.1.13"
 /// This project's release; keep equal to package.blood, recipe/meta.yaml and
 /// the git tag.
-priv const BLOODPINTS_VERSION: str = "0.1.0"
+priv const BLOODPINTS_VERSION: str = "0.1.1"
 
 priv fn program_name() -> str needs { std.sys.Env } {
     let .Some(bytes) = std.os.argv0_bytes() else { return "bloodpints" }

@@ -30,7 +30,7 @@ jobs:
     steps:
       - name: Install build tools (Linux)
         if: runner.os == 'Linux'
-        run: dnf install -y clang lld diffutils findutils gzip tar
+        run: dnf install -y clang lld diffutils findutils git gzip tar
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -47,6 +47,14 @@ jobs:
       - name: Package
         shell: bash
         run: scripts/package_release.sh ${{ matrix.platform }}
+
+      # One job builds it: the IR for all three conda platforms is cross-emitted.
+      - name: Build the bioconda source archive
+        if: matrix.platform == 'linux-x86_64'
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/package-source.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -65,13 +65,17 @@ every difference.
 conda install -c conda-forge -c bioconda bloodpints
 ```
 
-**Release tarballs** (once tagged): download the one for your platform and
+bioconda's Linux build images are too old to run Blood, so the recipe builds from
+the release's `-conda-src` archive: the source plus the LLVM IR Blood emits for
+each platform (`scripts/package-source.sh`), compiled with conda's clang.
+
+**Release tarballs**: download the one for your platform and
 `SHA256SUMS` from the releases page, then
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf bloodpints-0.1.0-linux-x86_64.tar.gz
-export PATH="$PWD/bloodpints-0.1.0-linux-x86_64/bin:$PATH"
+tar -xzf bloodpints-0.1.1-linux-x86_64.tar.gz
+export PATH="$PWD/bloodpints-0.1.1-linux-x86_64/bin:$PATH"
 ```
 
 **From source** (Blood 0.0.19):
@@ -101,7 +105,7 @@ calling is the same under either name.
 | command | prints |
 |---|---|
 | `pints_caller --version` | `1.1.13`, the PINTS version it reproduces |
-| `bloodpints --version` | the bloodpints release, e.g. `0.1.0` |
+| `bloodpints --version` | the bloodpints release, e.g. `0.1.1` |
 | `bloodpints --upstream-version` | `1.1.13` |
 
 Pipelines that record `$(pints_caller --version)` keep working unchanged; a
