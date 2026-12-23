@@ -45,7 +45,7 @@ priv fn peak_row(id: u64, start: u64, end: u64, reads: u64, pval: f64) -> Peak {
     } }
 }
 
-test "large peaks are filtered at FDR 0.1 whatever --fdr-target says" {
+test "large peak independent filtering picks its read cutoff at FDR 0.1" {
     let rule = FilterRule {
         fdr_target: 0.5, method: .Bonferroni, small_peak_threshold: 5, top_peak_threshold: 0.75,
         disable_small: true, disable_qc: true,

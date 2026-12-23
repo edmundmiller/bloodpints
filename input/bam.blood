@@ -6,9 +6,25 @@ namespace bloodpints
 // This is the adapter around the vendored `bloodqc` BAM reader: nothing else in
 // this package imports it.
 
-/// A problem with the input file; PINTS exits 1 for all of them.
+/// A failure after the input was opened, or input only bloodpints refuses;
+/// exit 1.
 @derive(Show)
-pub struct InputError { pub message: str }
+pub struct InputError {
+    pub message: str
+    /// The BGZF stream itself is damaged, so pysam fails a second time when it
+    /// closes the file and PINTS logs that too.
+    pub close_fails: bool = false
+}
+
+/// `pysam.AlignmentFile` would refuse to open the input: PINTS exits 255.
+@derive(Show)
+pub struct OpenError { pub message: str }
+
+// The empty block htslib requires at the end of a BGZF file.
+priv const BGZF_EOF: [u8; 28] = [
+    0x1f, 0x8b, 0x08, 0x04, 0, 0, 0, 0, 0, 0xff, 0x06, 0, 0x42, 0x43,
+    0x02, 0, 0x1b, 0, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
 
 /// Which mate, which end and which strand one `--exp-type` counts.
 @derive(Copy)
@@ -138,14 +154,88 @@ priv fn scan_alignments(mut loader: Loader, fd: std.os.Fd, rule: ReadRule, mapq:
     if !loader.ready { select_contigs(mut loader, header, prefix, filters) }
 }
 
+priv fn cannot_open(reason: str) -> u8 fails { OpenError } {
+    fail OpenError { message: reason.clone() }
+}
+
+// What pysam checks when PINTS opens the file, in an order that leaves SAM and
+// CRAM (which PINTS reads and bloodpints does not) on exit 1. A pipe cannot be
+// read twice, so only regular files are checked.
+priv fn check_alignment_open(fd: std.os.Fd, path: str)
+    needs { std.sys.Fs } fails { OpenError, InputError, std.sys.IoError, bloodqc.BamError } {
+    let info = std.sys.Fs.stat_fd(fd)?
+    if info.kind is .Dir { let _ = cannot_open("could not open alignment file `$path`: Is a directory")? }
+    if !(info.kind is .File) { return }
+    let head = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(fd, 0, 4, mut head)?
+    let magic = head.view_of()
+    if magic == std.bytes.of_str("CRAM").view_of() || magic == std.bytes.of_str("@HD\t").view_of() ||
+        magic == std.bytes.of_str("@SQ\t").view_of() {
+        fail InputError { message: "bloodpints reads BAM only, not SAM or CRAM" }
+    }
+    if !magic.starts_with([0x1f, 0x8b]) {
+        let _ = cannot_open("could not open alignment file `$path`: not a BGZF-compressed BAM")?
+    }
+    let tail = std.bytes.Bytes.new()
+    if info.len >= BGZF_EOF.len() {
+        let _ = std.sys.Fs.read_at(fd, info.len - BGZF_EOF.len(), BGZF_EOF.len(), mut tail)?
+    }
+    if tail.view_of() != BGZF_EOF[..] {
+        let _ = cannot_open("no BGZF EOF marker; file may be truncated")?
+    }
+    // Reading the header moves the descriptor, so use one of its own.
+    let again = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move again)
+    let header = bloodqc.read_bam_dictionary(again)?
+    if header.refs.is_empty() { let _ = cannot_open("file has no sequences defined")? }
+}
+
+// htslib opens headers the vendored reader is stricter about (@SQ lines that
+// disagree with the dictionary, zero-length contigs): those stay exit 1.
+priv fn htslib_accepts_header(message: str) -> bool {
+    message.starts_with("BAM @SQ") ||
+        (message.starts_with("Invalid BAM header at byte ") && message != "Invalid BAM header at byte 0")
+}
+
+priv fn open_alignments(path: str) -> std.os.Fd from {} needs { std.sys.Fs } fails { OpenError, InputError } {
+    let unopened = "could not open alignment file `$path`"
+    let fd = std.sys.Fs.open(path, .Read) catch {
+        std.sys.IoError { .. } => fail OpenError { message: unopened.clone() },
+    }
+    check_alignment_open(fd, path) catch {
+        bloodqc.BamError { message } => {
+            std.sys.Fs.close_quiet(move fd)
+            if htslib_accepts_header(message) { fail InputError { message: message.clone() } }
+            fail OpenError { message: "file does not have a valid header: $message" }
+        },
+        std.sys.IoError { .. } => {
+            std.sys.Fs.close_quiet(move fd)
+            fail OpenError { message: unopened.clone() }
+        },
+        OpenError { message } => {
+            std.sys.Fs.close_quiet(move fd)
+            fail OpenError { message: message.clone() }
+        },
+        InputError { message } => {
+            std.sys.Fs.close_quiet(move fd)
+            fail InputError { message: message.clone() }
+        },
+    }
+    fd
+}
+
 /// Read one BAM into per-contig sparse coverage, contigs in header order.
 pub fn load_coverage(path: str, rule: ReadRule, mapq: i64, prefix: str, filters: [str], threads: u64)
-    -> Vec<Contig> needs { std.sys.Fs, std.tasks.Tasks } fails { InputError, std.sys.IoError } {
-    let fd = std.sys.Fs.open(path, .Read)?
+    -> Vec<Contig> needs { std.sys.Fs, std.tasks.Tasks } fails { OpenError, InputError, std.sys.IoError } {
+    let fd = open_alignments(path)?
     defer std.sys.Fs.close_quiet(move fd)
     let loader = Loader {}
     scan_alignments(mut loader, fd, rule, mapq, prefix, filters, threads) catch {
-        bloodqc.BamError { message } => fail InputError { message: message.clone() },
+        // PINTS does not catch pysam's error here: it logs a traceback.
+        bloodqc.BamError { message } => fail InputError {
+            message: "Uncaught exception\nOSError: $message",
+            close_fails: message.contains("BGZF"),
+        },
         _ => ?,
     }
     if loader.problem is .Some(message) { fail InputError { message: message.clone() } }

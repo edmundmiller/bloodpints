@@ -1,0 +1,58 @@
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: Command
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: /opt/conda/bin/pints_caller --bam-file bad_block.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type GROseq
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: input_bam(s): bad_block.bam (GROseq)
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: small_peak_threshold: 5
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: chromosome_startswith: chr
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: thread_n: 4
+PINTS - Caller - 23-Dec-26 04:35:39 - INFO: Loading bad_block.bam...
+[E::bgzf_uncompress] CRC32 checksum mismatch
+[E::bgzf_read] Read block operation failed with error 33 after 0 of 4 bytes
+PINTS - Caller - 23-Dec-26 04:35:39 - ERROR: Uncaught exception
+Traceback (most recent call last):
+  File "/opt/conda/bin/pints_caller", line 219, in <module>
+    peak_calling(args.bam_file, args.save_to, args.file_prefix, **vars(args))
+  File "/opt/conda/lib/python3.12/site-packages/pints/calling_engine.py", line 1718, in peak_calling
+    parse_input_files(output_dir=output_dir, output_prefix=output_prefix, filters=filters,
+  File "/opt/conda/lib/python3.12/site-packages/pints/calling_engine.py", line 1610, in parse_input_files
+    plc, mnc, rc = get_read_signal(input_bam=bf,
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/pints/io_engine.py", line 546, in get_read_signal
+    bam_parser()
+  File "/opt/conda/lib/python3.12/site-packages/pints/io_engine.py", line 195, in se_5p_ss
+    for read in self.bam_obj:
+                ^^^^^^^^^^^^
+  File "pysam/libcalignmentfile.pyx", line 1880, in pysam.libcalignmentfile.AlignmentFile.__next__
+OSError: truncated file
+PINTS - Caller - 23-Dec-26 04:35:39 - ERROR: Uncaught exception
+OSError: [Errno 0] Success
+Exception ignored in: 'pysam.libcalignmentfile.AlignmentFile.__dealloc__'
+OSError: [Errno 0] Success

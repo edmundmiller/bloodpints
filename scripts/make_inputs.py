@@ -4,8 +4,10 @@
 Usage: make_inputs.py <golden/inputs> <fixtures/bams/pints>
 """
 
+import gzip
 import os
 import random
+import struct
 import sys
 
 import pysam
@@ -159,6 +161,40 @@ def paired():
     write("paired", refs, reads)
 
 
+def broken():
+    """Inputs pysam refuses to open (PINTS exits 255) and records it fails on
+    later (exit 1). Cut from `multi.bam`, so `multi` must be written first."""
+    def put(name, data):
+        with open(os.path.join(OUT, name + ".bam"), "wb") as fh:
+            fh.write(data)
+
+    def bgzf(name, raw):
+        with pysam.BGZFile(os.path.join(OUT, name + ".bam"), "wb") as fh:
+            fh.write(raw)
+
+    with open(os.path.join(OUT, "multi.bam"), "rb") as fh:
+        packed = fh.read()
+    raw = gzip.decompress(packed)
+    # Offset of the first record: magic, text, then the reference dictionary.
+    at = 8 + struct.unpack_from("<i", raw, 4)[0]
+    count, at = struct.unpack_from("<i", raw, at)[0], at + 4
+    for _ in range(count):
+        at += 8 + struct.unpack_from("<i", raw, at)[0]
+    header_end = at
+    for _ in range(400):
+        at += 4 + struct.unpack_from("<i", raw, at)[0]
+
+    put("not_bam", b"not a BAM file\n" * 100)
+    put("no_eof", packed[:-28])
+    put("cut", packed[:len(packed) // 2])
+    bgzf("cut_header", raw[:header_end - 6])
+    bgzf("bad_record", raw[:at + 4] + struct.pack("<i", 99) + raw[at + 8:])
+    # Flip the CRC of the second BGZF block, the first one holding records.
+    second = struct.unpack_from("<H", packed, 16)[0] + 1
+    crc = second + struct.unpack_from("<H", packed, second + 16)[0] + 1 - 8
+    put("bad_block", packed[:crc] + bytes([packed[crc] ^ 1]) + packed[crc + 1:])
+
+
 def subsample():
     """About a tenth of each nascent PINTS fixture, keeping order."""
     for name in ("cd4", "jurkat"):
@@ -172,5 +208,5 @@ def subsample():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for build in (nopeaks, empty, mixed, onesided, multi, dense, paired, subsample):
+    for build in (nopeaks, empty, mixed, onesided, multi, dense, paired, broken, subsample):
         build()

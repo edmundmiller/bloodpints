@@ -44,6 +44,12 @@ priv fn emit(log: Log, level: str, message: str) needs { std.sys.Fs, std.sys.Clo
     std.sys.Stdio.eprintln("PINTS - Caller - $short - $level: $message")
 }
 
+/// A record of PINTS's "PINTS.IO-engine" logger, which has no file handler.
+pub fn io_engine_error(message: str) needs { std.sys.Clock, std.sys.Stdio } {
+    let short = std.time.format_civil(civil_now(), "%d-%b-%y %H:%M:%S")
+    std.sys.Stdio.eprintln("PINTS.IO-engine - $short - ERROR: $message")
+}
+
 pub fn Log.info(log: Log, message: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
     emit(log, "INFO", message)
 }

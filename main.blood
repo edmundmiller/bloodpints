@@ -17,7 +17,8 @@ priv fn help_text() -> str {
     HELP_TEXT.replace("(default: PID)", "(default: ${std.os.current_pid()})")
 }
 
-// Set up logging, then run; every failure is logged and exits 1.
+// Set up logging, then run. Failures are logged and exit 1, except an input
+// that cannot be opened: PINTS reports that on stderr only and exits 255.
 priv fn run(args: Namespace, command: str)
     -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
     let save_to = args.text_of("save_to") ?? "."
@@ -43,12 +44,17 @@ priv fn run_logged(log: Log, args: Namespace, command: str)
     }
     log_parameters(log, command, args, config)
     call_peaks(log, config) catch {
+        OpenError { message } => {
+            io_engine_error(message)
+            return 255
+        },
         PintsFailure { message } => {
             log.error(message)
             return 1
         },
-        InputError { message } => {
+        InputError { message, close_fails } => {
             log.error(message)
+            if close_fails { log.error("Uncaught exception\nOSError: [Errno 0] Success") }
             return 1
         },
         std.sys.IoError { .. } => {

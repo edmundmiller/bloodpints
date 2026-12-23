@@ -346,7 +346,7 @@ priv fn on_the_fly_qc(log: Log, plus: StrandResult, minus: StrandResult, config:
 /// The body of `peak_calling` after the parameters are logged.
 pub fn call_peaks(log: Log, config: Config)
     needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
-    fails { PintsFailure, InputError, std.sys.IoError } {
+    fails { PintsFailure, OpenError, InputError, std.sys.IoError } {
     let threads = config.threads.to_u64()
     if !std.sys.Fs.exists(config.bam)? { fail PintsFailure { message: "Cannot find input bam file ${config.bam}" } }
     log.info("Loading ${config.bam}...")

@@ -84,6 +84,10 @@ def cases():
     add("dense-pkiqr", "inputs:dense", GRO, ["--IQR-strategy", "pkIQR"])
     add("dense-noqc", "inputs:dense", GRO, ["--disable-qc", "--min-mu-percent", "0.02"])
 
+    # Inputs pysam cannot open exit 255; failures while reading records exit 1.
+    for stem in ("not_bam", "no_eof", "cut", "cut_header", "bad_record", "bad_block"):
+        add("broken-" + stem.replace("_", "-"), "inputs:" + stem, GRO)
+
     # Command line handling.
     out.append(("cli-version", None, ["--version"]))
     out.append(("cli-help", None, ["--help"]))

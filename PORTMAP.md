@@ -15,6 +15,7 @@ Status: **done** (covered by `scripts/parity.sh`), **rejected** (clear error),
 | `runtime_check`, `check_update` | | bgzip, tabix, bedtools, pypi | n/a (no update check) |
 | `show_parameter_info` | `driver.blood` `log_parameters` | `str()` of each value | done |
 | `handle_exception` | logged message, exit 1 | | done, without tracebacks |
+| `sys.exit(-1)` when `pysam.AlignmentFile` raises | `input/bam.blood` `open_alignments`, exit 255 | htslib format, EOF marker and header checks | done |
 
 ## Input (`io_engine`)
 
@@ -79,12 +80,36 @@ Status: **done** (covered by `scripts/parity.sh`), **rejected** (clear error),
 
 The host libm is not called: macOS differs from the oracle's glibc by one ulp
 often enough to change printed p-values. No FFI is needed, so the same code
-gives the same bits on every target.
+gives the same bits on every target. This departs from the program-wide rule of
+calling system libm through FFI; the program lead approved the port instead.
+
+**FMA/AVX2 caveat.** The port follows glibc's SSE2 code path, which is what the
+oracle ran: linux/amd64 under Rosetta, without AVX or FMA. On a real x86-64 host
+with FMA and AVX2, glibc and numpy may dispatch to other routines, so PINTS
+itself may differ there from these results in the last digit. That has not been
+measured. bloodpints gives the oracle's bits on every host.
+
+## Exit status of bad input
+
+`pints_caller` exits 255 when pysam cannot open the input, and so does
+bloodpints: unreadable path or directory, not BGZF, no EOF marker (any
+truncation), damaged or cut header, no reference sequences. A problem found
+after the header (bad record, damaged block) exits 1.
+
+Differences, all of which PINTS reads or refuses at open and bloodpints refuses
+differently:
+
+- SAM and CRAM exit 1 (PINTS reads them). bgzipped SAM exits 255.
+- Headers htslib accepts but the vendored reader rejects (zero-length contig,
+  `@SQ` lines that disagree with the dictionary) exit 1.
+- A junk line in the header text is ignored, and a zero-length reference name
+  exits 1; PINTS exits 255 for both.
 
 ## PINTS behaviour kept on purpose
 
-- Large peaks are always filtered at FDR 0.1; `--fdr-target` reaches the small
-  peaks, the LER test and pairing only.
+- Independent filtering of large peaks picks its read-count cutoff at FDR 0.1,
+  because `stratified_filtering` does not pass `fdr_target` on. The final
+  `padj < --fdr-target` cut still applies to them.
 - `--stringent-pairs-only` does nothing (the code reads `stringent_only`).
 - When only one strand has pairs, the bidirectional and divergent files hold
   (signal end, opposite start, opposite end) as their coordinates.

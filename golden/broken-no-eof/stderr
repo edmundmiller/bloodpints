@@ -1,0 +1,37 @@
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: Command
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: /opt/conda/bin/pints_caller --bam-file no_eof.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type GROseq
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: input_bam(s): no_eof.bam (GROseq)
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: small_peak_threshold: 5
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: chromosome_startswith: chr
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: thread_n: 4
+PINTS - Caller - 23-Dec-26 04:35:34 - INFO: Loading no_eof.bam...
+PINTS.IO-engine - 23-Dec-26 04:35:34 - ERROR: no BGZF EOF marker; file may be truncated

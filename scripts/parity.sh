@@ -27,7 +27,8 @@ ln -s "$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")" "$tmp/path/pints_cal
 mask() { # mask <timestamp-width>
     sed -E -e "s/^(PINTS - Caller - ).{$1}/\\1TS/" \
         -e 's#^(PINTS - Caller - TS - INFO: )[^ ]*pints_caller( |$)#\1pints_caller\2#' \
-        -e '/^Traceback /,/^RuntimeError/{/^RuntimeError/!d;}' \
+        -e '/^Traceback /,/^(RuntimeError|OSError)/{/^(RuntimeError|OSError)/!d;}' \
+        -e 's/^OSError: .*/OSError: MESSAGE/' \
         ${THREADS:+-e 's/--thread 4( |$)/--thread N\1/' -e "s/--thread $THREADS( |$)/--thread N\1/" -e 's/thread_n: [0-9]+/thread_n: N/'}
 }
 

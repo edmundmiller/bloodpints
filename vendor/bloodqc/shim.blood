@@ -1,8 +1,15 @@
 namespace bloodqc
 
-// The one declaration bam_pipeline.blood needs from bloodqc @ 16526480f1507f5852e00420f0b003db01e42b96
+// Not vendored. The one declaration bam_pipeline.blood needs from bloodqc @ 16526480f1507f5852e00420f0b003db01e42b96
 // bloodqc/engine/qc_plan.blood, copied without the rest of that module.
 
 /// Half-open physical record ordinal range of a tile, with a stable group ID.
 @derive(Copy)
 pub struct QcTileRange { pub id: u64, pub first: u64, pub end: u64 }
+
+/// Read only the header and dictionary, one BGZF block at a time, so that a
+/// problem in the records after them is not reported as a problem opening.
+pub fn read_bam_dictionary(fd: std.os.Fd) -> BamHeader needs { std.sys.Fs } fails { std.sys.IoError, BamError } {
+    let (_, header, _, _, _) = open_bam_pipeline_source(fd, 1)?
+    move header
+}
