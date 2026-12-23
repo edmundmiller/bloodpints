@@ -8,7 +8,7 @@ package:
 source:
   # The release asset scripts/package-source.sh builds: the source plus per-platform LLVM IR.
   url: https://github.com/edmundmiller/{{ name }}/releases/download/v{{ version }}/{{ name }}-{{ version }}-conda-src.tar.gz
-  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  sha256: c857c5fb4cae0c7bf6bf1ed1b6bf81bf3d34b3f6afcc0d73a37e747c5aa6a225
   folder: src
 
 build:
