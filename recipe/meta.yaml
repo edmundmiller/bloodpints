@@ -43,6 +43,8 @@ requirements:
     - pypints <0.0a0
 
 test:
+  requires:
+    - diffutils  # [linux]
   source_files:
     - src/golden/inputs/multi.bam
     - src/golden/multi/out
