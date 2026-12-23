@@ -10,6 +10,7 @@ Status: **done** (covered by `scripts/parity.sh`), **rejected** (clear error),
 |---|---|---|---|
 | `scripts/pints_caller` argparse | `cli/args.blood` `parse_args` | argparse abbreviation, errors, exit 2; `int`, `float`, `str` | done |
 | `--help` / `-v` | `cli/help.blood`, `main.blood` | captured argparse text | done |
+| (none) | `main.blood`: under a name other than `pints_caller`, `--version` prints bloodpints' own version and `--upstream-version` prints 1.1.13 | | bloodpints only |
 | log handlers | `cli/log.blood` | `logging`, `time.strftime` | done |
 | `calling_engine.peak_calling` | `calling/driver.blood` `call_peaks` | | done |
 | `runtime_check`, `check_update` | | bgzip, tabix, bedtools, pypi | n/a (no update check) |

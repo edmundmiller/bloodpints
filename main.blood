@@ -1,6 +1,10 @@
 namespace bloodpints
 
+/// The pypints release whose `pints_caller` this reproduces.
 priv const PINTS_VERSION: str = "1.1.13"
+/// This project's release; keep equal to package.blood, recipe/meta.yaml and
+/// the git tag.
+priv const BLOODPINTS_VERSION: str = "0.1.0"
 
 priv fn program_name() -> str needs { std.sys.Env } {
     let .Some(bytes) = std.os.argv0_bytes() else { return "bloodpints" }
@@ -65,12 +69,18 @@ priv fn run_logged(log: Log, args: Namespace, command: str)
     0
 }
 
-/// `pints_caller` replacement. Invoked under any name it behaves the same; a
-/// name other than pints_caller also exposes the math differential harness.
+/// `pints_caller` replacement. Peak calling is the same under any name. As
+/// pints_caller, `--version` prints the PINTS version that nf-core/nascent
+/// records; under any other name it prints bloodpints' own, and
+/// `--upstream-version` and the math differential harness are available.
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
     let argv = std.os.args()
     let name = program_name()
-    if argv.len() == 1 && argv[0] == "__mathcheck" && !name.ends_with("pints_caller") { return mathcheck() }
+    let drop_in = name.ends_with("pints_caller")
+    if !drop_in && argv.len() == 1 {
+        if argv[0] == "__mathcheck" { return mathcheck() }
+        if argv[0] == "--upstream-version" { return print("$PINTS_VERSION\n") }
+    }
     let parsed = parse_args(argv.view_of()) catch {
         UsageError { message } => {
             std.sys.Stdio.eprintln("${USAGE_TEXT}pints_caller: error: $message")
@@ -81,7 +91,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdi
     for word in argv { command = "$command $word" }
     match move parsed {
         .Help => print(help_text()),
-        .Version => print("$PINTS_VERSION\n"),
+        .Version => print("${if drop_in { PINTS_VERSION } else { BLOODPINTS_VERSION }}\n"),
         .Run { args } => {
             provide { std.tasks.PoolTasks } { return run(args, command) }
             0
