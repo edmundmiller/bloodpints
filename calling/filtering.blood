@@ -1,0 +1,243 @@
+namespace bloodpints
+
+// pints/calling_engine.py: stratified_filtering, pints/stats_engine.py:
+// independent_filtering, and the statsmodels multipletests methods behind them.
+
+/// One row of a strand's stratified peak file.
+pub struct Peak {
+    /// Index of the contig in the coverage list.
+    pub contig: u64
+    pub element: Element
+    pub pval: f64
+    pub padj: f64 = 0.0
+}
+
+/// The `--adjust-method` choices.
+@derive(Copy)
+pub enum Adjust { FdrBh, Bonferroni, FdrTsbh, FdrTsbky }
+
+// Benjamini-Hochberg on ascending p-values; returns the number rejected at
+// alpha (statsmodels' `reject` count).
+priv fn bh_sorted(p: [f64], alpha: f64, mut out: Vec<f64>) -> u64 {
+    out.clear()
+    let n = p.len()
+    let size = n.to_f64()
+    let rejected: u64 = 0
+    for k in 0..n {
+        let ecdf = (k + 1).to_f64() / size
+        out.push(p[k] / ecdf)
+        if p[k] <= ecdf * alpha { rejected = k + 1 }
+    }
+    let k = n
+    while k > 1 {
+        k -= 1
+        if out[k] < out[k - 1] { out[k - 1] = out[k] }
+    }
+    for k in 0..n {
+        if out[k] > 1.0 { out[k] = 1.0 }
+    }
+    rejected
+}
+
+// multipletests(p, alpha, method)[1] for ascending p. Empty input raises
+// ZeroDivisionError there, and PINTS then multiplies an empty series.
+priv fn adjust_sorted(p: [f64], alpha: f64, method: Adjust, mut out: Vec<f64>) {
+    let n = p.len()
+    if n == 0 {
+        out.clear()
+        return
+    }
+    match method {
+        .FdrBh => {
+            let _ = bh_sorted(p, alpha, mut out)
+        },
+        .Bonferroni => {
+            out.clear()
+            for v in p { out.push(v * n.to_f64()) }
+        },
+        .FdrTsbh | .FdrTsbky => {
+            let two_stage = if method is .FdrTsbky { true } else { false }
+            let factor = if two_stage { 1.0 + alpha } else { 1.0 }
+            let prime = if two_stage { alpha / factor } else { alpha }
+            let first = bh_sorted(p, prime, mut out)
+            if first == 0 || first == n {
+                for k in 0..n { out[k] = out[k] * factor }
+            } else {
+                let remaining = 1.0 * n.to_f64() - first.to_f64()
+                let _ = bh_sorted(p, prime * n.to_f64() / remaining, mut out)
+                for k in 0..n {
+                    out[k] = out[k] * (remaining * 1.0 / n.to_f64())
+                    if two_stage { out[k] = out[k] * (1.0 + alpha) }
+                }
+            }
+        },
+    }
+    for k in 0..out.len() {
+        if out[k] > 1.0 { out[k] = 1.0 }
+    }
+}
+
+/// Result of one independent_filtering call: padj is written into the rows.
+pub struct Filtered { pub percentile: f64, pub rejected: u64 }
+
+/// Set `padj` on `rows[members]` with independent filtering on read counts.
+pub fn independent_filtering(mut rows: Vec<Peak>, members: [u64], fdr_target: f64, method: Adjust)
+    -> Filtered {
+    let n = members.len()
+    // Rows ordered by p-value, so every filtered subset stays sorted.
+    let order: Vec<u64> = Vec.with_capacity(n)
+    for m in members { order.push(m) }
+    order.sort_by() { a, b => {
+        let x = rows[a].pval
+        let y = rows[b].pval
+        if x < y { .Less } else if x > y { .Greater } else { .Equal }
+    } }
+    let reads: Vec<f64> = Vec.with_capacity(n)
+    for m in members { reads.push(rows[m].element.reads.to_f64()) }
+    reads.sort_by() { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+
+    let ordered_p: Vec<f64> = Vec.with_capacity(n)
+    for m in order { ordered_p.push(rows[m].pval) }
+    let direct: Vec<f64> = []
+    adjust_sorted(ordered_p.view_of(), fdr_target, method, mut direct)
+
+    let subset: Vec<f64> = []
+    let adjusted: Vec<f64> = []
+    let best_rejected: u64 = 0
+    let best_threshold = std.f64.NAN
+    let first_best: u64 = 0
+    let first_best_rejected: u64 = 0
+    let last_threshold = std.f64.NAN
+    let last_rejected: u64 = 0
+    // np.arange(0, 1, 0.005) is 200 multiples of the step.
+    for step in 0..200u64 {
+        let quantile = step.to_f64() * 0.005
+        let threshold = pandas_quantile_sorted(reads.view_of(), quantile)
+        // The answer only changes when the threshold does.
+        if step == 0 || !(threshold == last_threshold) {
+            subset.clear()
+            for k in 0..n {
+                if rows[order[k]].element.reads.to_f64() > threshold { subset.push(ordered_p[k]) }
+            }
+            adjust_sorted(subset.view_of(), fdr_target, method, mut adjusted)
+            last_rejected = 0
+            for v in adjusted {
+                if v < fdr_target { last_rejected += 1 }
+            }
+            last_threshold = threshold
+        }
+        if step == 0 || last_rejected > first_best_rejected {
+            first_best = step
+            first_best_rejected = last_rejected
+        }
+        if last_rejected >= best_rejected {
+            best_rejected = last_rejected
+            best_threshold = threshold
+        }
+    }
+
+    for k in 0..n { rows[order[k]].padj = direct[k] }
+    subset.clear()
+    let chosen: Vec<u64> = []
+    for k in 0..n {
+        if rows[order[k]].element.reads.to_f64() > best_threshold {
+            subset.push(ordered_p[k])
+            chosen.push(order[k])
+        }
+    }
+    adjust_sorted(subset.view_of(), fdr_target, method, mut adjusted)
+    for k in 0..chosen.len() { rows[chosen[k]].padj = adjusted[k] }
+    Filtered { percentile: first_best.to_f64() * 0.005, rejected: first_best_rejected }
+}
+
+/// Options of stratified_filtering.
+@derive(Copy)
+pub struct FilterRule {
+    pub fdr_target: f64
+    pub method: Adjust
+    pub small_peak_threshold: i64
+    pub top_peak_threshold: f64
+    pub disable_small: bool
+    pub disable_qc: bool
+}
+
+/// The rows of one strand's output file, plus the log lines and .tpt hint.
+pub struct Stratified {
+    pub rows: Vec<Peak>
+    pub messages: Vec<str>
+    pub tpt_suggestion: Option<f64>
+}
+
+priv fn is_big(element: Element, threshold: i64) -> bool {
+    (element.end - element.start).to_i64() > threshold
+}
+
+priv fn filtering_message(result: Filtered) -> str {
+    "Optimized filters from independent filtering: percentile ${py_fixed6(result.percentile)}, rejection ${result.rejected}"
+}
+
+/// `rows` arrive in contig order with raw p-values.
+pub fn stratified_filtering(move rows: Vec<Peak>, rule: FilterRule) -> Stratified {
+    let densities: Vec<f64> = []
+    for row in rows {
+        if is_big(row.element, rule.small_peak_threshold) { densities.push(row.element.mu) }
+    }
+    densities.sort_by() { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+    let lambda = pandas_quantile_sorted(densities.view_of(), rule.top_peak_threshold)
+    if !(lambda >= 1.0) { lambda = 1.0 }
+    let messages: Vec<str> = ["Lambda for small peaks: ${py_fixed6(lambda)}"]
+    let suggestion: Option<f64> = .None
+
+    let small: Vec<u64> = []
+    let big: Vec<u64> = []
+    if rule.disable_small {
+        rows.retain() { row => is_big(row.element, rule.small_peak_threshold) }
+        for i in 0..rows.len() { big.push(i) }
+    } else {
+        for i in 0..rows.len() {
+            if is_big(rows[i].element, rule.small_peak_threshold) {
+                big.push(i)
+            } else {
+                small.push(i)
+                let element = rows[i].element
+                let expected = lambda * (element.end - element.start).to_f64()
+                rows[i].pval = poisson_sf(element.reads.to_f64(), expected)
+            }
+        }
+    }
+    let small_significant: u64 = 0
+    if !rule.disable_small {
+        let result = independent_filtering(mut rows, small.view_of(), rule.fdr_target, rule.method)
+        messages.push(filtering_message(result))
+        for i in small {
+            if rows[i].padj < rule.fdr_target { small_significant += 1 }
+        }
+    }
+    let result = independent_filtering(mut rows, big.view_of(), rule.fdr_target, rule.method)
+    messages.push(filtering_message(result))
+
+    if !rule.disable_small && !rule.disable_qc {
+        let big_significant: u64 = 0
+        for i in big {
+            if rows[i].padj < rule.fdr_target { big_significant += 1 }
+        }
+        let ratio = small_significant.to_f64() / (big_significant + 1).to_f64()
+        let playground: Vec<f64> = if ratio > 1.0 {
+            [0.99, 0.95, 0.9]
+        } else if ratio >= 0.2 {
+            [0.99, 0.95, 0.9, 0.85]
+        } else if ratio >= 0.18 {
+            [0.99, 0.95, 0.9, 0.85, 0.8]
+        } else {
+            []
+        }
+        if !playground.is_empty() {
+            let chosen = 1.0f64
+            for candidate in playground {
+                if rule.top_peak_threshold < candidate { chosen = candidate }
+            }
+            suggestion = .Some(chosen)
+        }
+    }
+    Stratified { rows: move rows, messages: move messages, tpt_suggestion: suggestion }
+}

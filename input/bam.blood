@@ -1,0 +1,162 @@
+namespace bloodpints
+
+// pints/io_engine.py: get_read_signal and the BamParsers family. One pass over
+// the BAM records the strand-specific read end of every read PINTS keeps.
+//
+// This is the adapter around the vendored `bloodqc` BAM reader: nothing else in
+// this package imports it.
+
+/// A problem with the input file; PINTS exits 1 for all of them.
+@derive(Show)
+pub struct InputError { pub message: str }
+
+/// Which mate, which end and which strand one `--exp-type` counts.
+@derive(Copy)
+pub struct ReadRule {
+    /// 0: every read; 1: skip read2 flags; 2: skip read1 flags.
+    pub mate: u8
+    pub three_prime: bool
+    pub reverse_complement: bool
+}
+
+/// Sorted read-end positions and their counts for one strand of one contig.
+pub struct Track {
+    pub pos: Vec<u32> = []
+    pub count: Vec<u32> = []
+}
+
+/// Per-base coverage of one contig, both strands, stored sparsely.
+pub struct Contig {
+    pub name: str
+    pub length: u64
+    pub plus: Track = Track {}
+    pub minus: Track = Track {}
+}
+
+priv struct Loader {
+    contigs: Vec<Contig> = []
+    // tid -> index into contigs, or -1 when the contig is filtered out.
+    slots: Vec<i64> = []
+    plus: Vec<Vec<u32>> = []
+    minus: Vec<Vec<u32>> = []
+    problem: Option<str> = .None
+    ready: bool = false
+}
+
+// The contigs PINTS keeps: the prefix matches and no --filters word occurs.
+priv fn select_contigs(mut loader: Loader, header: bloodqc.BamHeader, prefix: str, filters: [str]) {
+    for reference in header.refs {
+        let keep = reference.name.starts_with(prefix) && reference.length > 0
+        for word in filters {
+            if reference.name.contains(word) { keep = false }
+        }
+        if keep {
+            loader.slots.push(loader.contigs.len().to_i64())
+            loader.contigs.push(Contig { name: reference.name.clone(), length: reference.length })
+            loader.plus.push(Vec.new())
+            loader.minus.push(Vec.new())
+        } else {
+            loader.slots.push(-1)
+        }
+    }
+    loader.ready = true
+}
+
+// htslib's bam_endpos, which pysam reports as None for unmapped or CIGAR-less.
+priv fn reference_end(r: bloodqc.BamRecord) -> Option<i64> {
+    if (r.flags & 4) != 0 || r.cigar.len() == 0 { return .None }
+    let span: u64 = 0
+    for i in 0..r.cigar.len() {
+        let op = r.cigar.op(i)
+        if op.code == 'M' || op.code == 'D' || op.code == 'N' || op.code == '=' || op.code == 'X' { span += op.length }
+    }
+    .Some(r.pos + std.num.max(span, 1).to_i64())
+}
+
+@inline
+priv fn count_read(mut loader: Loader, r: bloodqc.BamRecord, rule: ReadRule, mapq: i64) {
+    if (rule.mate == 1 && (r.flags & 0x80) != 0) || (rule.mate == 2 && (r.flags & 0x40) != 0) { return }
+    if r.mapq.to_i64() < mapq || r.tid < 0 { return }
+    let slot = loader.slots[r.tid.to_i64().to_u64()]
+    if slot < 0 { return }
+    let contig = slot.to_u64()
+    let reverse = (r.flags & 16) != 0
+    // The 5' end of a forward read and the 3' end of a reverse read is the start.
+    let pos = r.pos
+    if reverse != rule.three_prime {
+        let .Some(end) = reference_end(r) else {
+            loader.problem = .Some("read without a reference end (unmapped read passed --mapq-threshold)")
+            return
+        }
+        pos = end - 1
+    }
+    // numpy indexing: negative positions wrap, anything past the end raises.
+    let length = loader.contigs[contig].length.to_i64()
+    if pos < 0 { pos += length }
+    if pos < 0 || pos >= length {
+        loader.problem = .Some("read end outside its reference sequence")
+        return
+    }
+    if reverse != rule.reverse_complement {
+        loader.minus[contig].push(pos.to_u32())
+    } else {
+        loader.plus[contig].push(pos.to_u32())
+    }
+}
+
+priv fn run_length(mut positions: Vec<u32>) -> Track {
+    positions.sort()
+    let track = Track {}
+    for p in positions {
+        let n = track.pos.len()
+        if n > 0 && track.pos[n - 1] == p {
+            track.count[n - 1] += 1
+        } else {
+            track.pos.push(p)
+            track.count.push(1)
+        }
+    }
+    track
+}
+
+priv fn scan_alignments(mut loader: Loader, fd: std.os.Fd, rule: ReadRule, mapq: i64, prefix: str,
+    filters: [str], threads: u64) needs { std.sys.Fs, std.tasks.Tasks }
+    fails { bloodqc.BamError, std.sys.IoError } {
+    let lanes = std.num.min(std.num.max(threads, 1), 16)
+    let reader = bloodqc.BamBatchReader.new(lanes, 16)?
+    loop {
+        let tiles = reader.next_batch(fd)?
+        if tiles.is_empty() { break }
+        if reader.bam_header() is .Some(header) {
+            if !loader.ready { select_contigs(mut loader, header, prefix, filters) }
+            for tile in tiles {
+                let _ = tile.visit(header) { r => count_read(mut loader, r, rule, mapq) }?
+            }
+        }
+    }
+    let header = (move reader).finish()?
+    if !loader.ready { select_contigs(mut loader, header, prefix, filters) }
+}
+
+/// Read one BAM into per-contig sparse coverage, contigs in header order.
+pub fn load_coverage(path: str, rule: ReadRule, mapq: i64, prefix: str, filters: [str], threads: u64)
+    -> Vec<Contig> needs { std.sys.Fs, std.tasks.Tasks } fails { InputError, std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let loader = Loader {}
+    scan_alignments(mut loader, fd, rule, mapq, prefix, filters, threads) catch {
+        bloodqc.BamError { message } => fail InputError { message: message.clone() },
+        _ => ?,
+    }
+    if loader.problem is .Some(message) { fail InputError { message: message.clone() } }
+    let Loader { contigs, plus, minus, .. } = move loader
+    plus.reverse()
+    minus.reverse()
+    for contig in mut contigs {
+        let forward = plus.pop() catch { std.NotFound { .. } => [] }
+        let backward = minus.pop() catch { std.NotFound { .. } => [] }
+        contig.plus = run_length(mut forward)
+        contig.minus = run_length(mut backward)
+    }
+    contigs
+}

@@ -1,0 +1,231 @@
+namespace bloodpints
+
+// pints/stats_engine.py: ZIP.zip_moment_estimators, ZIP.fit and Poisson.fit.
+//
+// A local environment is mostly zeros, so it is kept as its length plus the
+// nonzero samples. Every numpy reduction is still evaluated with numpy's exact
+// pairwise tree; subtrees with no nonzero sample share one value per length.
+
+/// A slice of coverage: `length` samples, nonzero `value[k]` at `at[k]`.
+pub struct Signal {
+    pub length: u64 = 0
+    pub at: Vec<u32> = []
+    pub value: Vec<u32> = []
+}
+
+priv const FIT_MAX_ITER: u64 = 1000
+priv const FIT_STOP_DIFF: f64 = 0.0001
+priv const FLOAT_EPS: f64 = 2.220446049250313e-16
+priv const NPY_CHUNK: u64 = 8192
+
+priv fn lower_bound(sorted: [u32], x: u64) -> u64 {
+    let lo: u64 = 0
+    let hi = sorted.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if sorted[mid].to_u64() < x { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+/// Append coverage[start..end) of a track, clamped like a Python slice.
+pub fn append_range(mut s: Signal, track: Track, start: u64, end: u64) {
+    if start >= end { return }
+    let base = s.length
+    let k = lower_bound(track.pos.view_of(), start)
+    while k < track.pos.len() && track.pos[k].to_u64() < end {
+        s.at.push((base + track.pos[k].to_u64() - start).to_u32())
+        s.value.push(track.count[k])
+        k += 1
+    }
+    s.length += end - start
+}
+
+/// Append another signal after this one.
+pub fn append_signal(mut s: Signal, other: Signal) {
+    let base = s.length.to_u32()
+    for k in 0..other.at.len() {
+        s.at.push(base + other.at[k])
+        s.value.push(other.value[k])
+    }
+    s.length += other.length
+}
+
+/// Copy `s` without the samples in `cuts` (sorted, disjoint), which is what
+/// masking with -1 and keeping `>= 0` does.
+pub fn without_ranges(s: Signal, cuts: [Span]) -> Signal {
+    let out = Signal {}
+    let k: u64 = 0
+    let removed: u64 = 0
+    for cut in cuts {
+        let start = std.num.min(cut.start, s.length)
+        let end = std.num.min(cut.end, s.length)
+        if start >= end { continue }
+        while k < s.at.len() && s.at[k].to_u64() < start {
+            out.at.push((s.at[k].to_u64() - removed).to_u32())
+            out.value.push(s.value[k])
+            k += 1
+        }
+        while k < s.at.len() && s.at[k].to_u64() < end { k += 1 }
+        removed += end - start
+    }
+    while k < s.at.len() {
+        out.at.push((s.at[k].to_u64() - removed).to_u32())
+        out.value.push(s.value[k])
+        k += 1
+    }
+    out.length = s.length - removed
+    out
+}
+
+/// Total reads in the signal.
+pub fn signal_sum(s: Signal) -> u64 {
+    let total: u64 = 0
+    for v in s.value { total += v.to_u64() }
+    total
+}
+
+// Pairwise sum of `len` copies of z, as numpy computes it for len <= 128.
+priv fn uniform_leaf(len: u64, z: f64) -> f64 {
+    if len < 8 {
+        let res = -0.0f64
+        for _ in 0..len { res += z }
+        return res
+    }
+    let lane = z
+    for _ in 1..len / 8 { lane += z }
+    // Eight equal lanes combine by doubling, which is exact.
+    let res = 8.0 * lane
+    for _ in 0..len % 8 { res += z }
+    res
+}
+
+struct UniformMemo { length: Vec<u64> = [], sum: Vec<f64> = [] }
+
+priv fn uniform_sum(len: u64, z: f64, mut memo: UniformMemo) -> f64 {
+    if len <= 128 { return uniform_leaf(len, z) }
+    for k in 0..memo.length.len() {
+        if memo.length[k] == len { return memo.sum[k] }
+    }
+    let half = len / 2
+    half -= half % 8
+    let res = uniform_sum(half, z, mut memo) + uniform_sum(len - half, z, mut memo)
+    memo.length.push(len)
+    memo.sum.push(res)
+    res
+}
+
+// numpy's pairwise tree over [base, base + len) of an array that holds `z`
+// everywhere except `nonzero[k]` at `at[k]`.
+priv fn sparse_tree(base: u64, len: u64, at: [u32], nonzero: [f64], z: f64, mut memo: UniformMemo) -> f64 {
+    if at.len() == 0 { return uniform_sum(len, z, mut memo) }
+    if len <= 128 {
+        let buf = [z; 128]
+        for k in 0..at.len() { buf[at[k].to_u64() - base] = nonzero[k] }
+        return pairwise_sum(buf[..len])
+    }
+    let half = len / 2
+    half -= half % 8
+    let split = lower_bound(at, base + half)
+    let left = sparse_tree(base, half, at[..split], nonzero[..split], z, mut memo)
+    left + sparse_tree(base + half, len - half, at[split..], nonzero[split..], z, mut memo)
+}
+
+priv fn sparse_sum(length: u64, at: [u32], nonzero: [f64], z: f64, mut memo: UniformMemo) -> f64 {
+    memo.length.clear()
+    memo.sum.clear()
+    let res = 0.0f64
+    let start: u64 = 0
+    let first: u64 = 0
+    while start < length {
+        let len = std.num.min(NPY_CHUNK, length - start)
+        let next = first + lower_bound(at[first..], start + len)
+        res += sparse_tree(start, len, at[first..next], nonzero[first..next], z, mut memo)
+        start += len
+        first = next
+    }
+    res
+}
+
+/// Fitted rate and zero-inflation weight of a signal.
+@derive(Copy)
+pub struct Fit { pub mu: f64, pub pi: f64 }
+
+// Expectation-maximisation from the moment estimators.
+priv fn zip_fit(s: Signal) -> Fit {
+    let n = s.length
+    let nnz = s.at.len()
+    let zeros = n - nnz
+    if zeros == n { return Fit { mu: 0.0, pi: 0.0 } }
+    let total = signal_sum(s).to_f64()
+    let size = n.to_f64()
+    let mean = total / size
+    let memo = UniformMemo {}
+    let squares: Vec<f64> = Vec.with_capacity(nnz)
+    for v in s.value {
+        let d = v.to_f64() - mean
+        squares.push(d * d)
+    }
+    let zero_square = (0.0 - mean) * (0.0 - mean)
+    let variance = sparse_sum(n, s.at.view_of(), squares.view_of(), zero_square, mut memo) / size
+    let square = glibc_pow(mean, 2.0)
+    let lambda = mean
+    let pi = 0.0f64
+    if !(mean >= variance) {
+        lambda = (variance + square) / mean - 1.0
+        pi = (variance - mean) / (variance + square - mean)
+    }
+    if zeros == 0 { return Fit { mu: mean, pi: std.f64.NAN } }
+
+    // Distinct sample values and their multiplicities, zero first.
+    let sorted: Vec<u32> = Vec.with_capacity(nnz)
+    for v in s.value { sorted.push(v) }
+    sorted.sort()
+    let values: Vec<u64> = [0]
+    let counts: Vec<f64> = [zeros.to_f64()]
+    for v in sorted {
+        if values[values.len() - 1] == v.to_u64() {
+            counts[counts.len() - 1] += 1.0
+        } else {
+            values.push(v.to_u64())
+            counts.push(1.0)
+        }
+    }
+    let hat_at: Vec<f64> = [0.0f64 for _ in 0..nnz]
+    let one_at: Vec<f64> = [1.0f64 for _ in 0..nnz]
+    let terms: Vec<f64> = []
+    let previous = 0.0f64
+    let iteration: u64 = 0
+    loop {
+        // hat_z is h on the zero samples and 0 elsewhere.
+        let h = pi / (pi + glibc_exp(-lambda) * (1.0 - pi))
+        pi = sparse_sum(n, s.at.view_of(), hat_at.view_of(), h, mut memo) / size
+        let indicator = sparse_sum(n, s.at.view_of(), one_at.view_of(), 1.0 - h, mut memo)
+        // (indicator * window).sum() only has integer terms, so it is exact.
+        lambda = total / indicator
+        terms.clear()
+        for k in 0..values.len() {
+            let p = (1.0 - pi) * poisson_pmf(values[k], lambda)
+            if k == 0 { p += pi }
+            if p < FLOAT_EPS { p = FLOAT_EPS }
+            terms.push(glibc_log(p) * counts[k])
+        }
+        let likelihood = np_sum(terms.view_of())
+        if iteration > 0 {
+            if (likelihood - previous).abs() < FIT_STOP_DIFF || iteration > FIT_MAX_ITER {
+                return Fit { mu: lambda, pi }
+            }
+        }
+        previous = likelihood
+        iteration += 1
+    }
+}
+
+/// `stat_tester.fit`: ZIP by default, or the plain mean for `--model Poisson`.
+pub fn fit_signal(s: Signal, poisson_model: bool) -> Fit {
+    if poisson_model {
+        let mean = if s.length == 0 { std.f64.NAN } else { signal_sum(s).to_f64() / s.length.to_f64() }
+        return Fit { mu: mean, pi: 0.0 }
+    }
+    zip_fit(s)
+}

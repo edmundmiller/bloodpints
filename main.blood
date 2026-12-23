@@ -1,0 +1,79 @@
+namespace bloodpints
+
+priv const PINTS_VERSION: str = "1.1.13"
+
+priv fn program_name() -> str needs { std.sys.Env } {
+    let .Some(bytes) = std.os.argv0_bytes() else { return "bloodpints" }
+    bytes.to_str() catch { std.Malformed { .. } => "bloodpints" }
+}
+
+priv fn print(text: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out(text) catch { std.sys.IoError { .. } => return 1 }
+    0
+}
+
+// Set up logging, then run; every failure is logged and exits 1.
+priv fn run(args: Namespace, command: str)
+    -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    let save_to = args.text_of("save_to") ?? "."
+    let log = open_log(save_to) catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("pints_caller: error: cannot write a log file in $save_to")
+            return 1
+        },
+    }
+    let status = run_logged(log, args, command)
+    (move log).close()
+    status
+}
+
+priv fn run_logged(log: Log, args: Namespace, command: str)
+    -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    log.info("PINTS version: $PINTS_VERSION")
+    let config = configure(args) catch {
+        PintsFailure { message } => {
+            log.error(message)
+            return 1
+        },
+    }
+    log_parameters(log, command, args, config)
+    call_peaks(log, config) catch {
+        PintsFailure { message } => {
+            log.error(message)
+            return 1
+        },
+        InputError { message } => {
+            log.error(message)
+            return 1
+        },
+        std.sys.IoError { .. } => {
+            log.error("I/O error while reading input or writing output")
+            return 1
+        },
+    }
+    0
+}
+
+/// `pints_caller` replacement. Invoked under any name it behaves the same; a
+/// name other than pints_caller also exposes the math differential harness.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let argv = std.os.args()
+    let name = program_name()
+    if argv.len() == 1 && argv[0] == "__mathcheck" && !name.ends_with("pints_caller") { return mathcheck() }
+    let parsed = parse_args(argv.view_of()) catch {
+        UsageError { message } => {
+            std.sys.Stdio.eprintln("${USAGE_TEXT}pints_caller: error: $message")
+            return 2
+        },
+    }
+    let command = name.clone()
+    for word in argv { command = "$command $word" }
+    match move parsed {
+        .Help => print(HELP_TEXT),
+        .Version => print("$PINTS_VERSION\n"),
+        .Run { args } => {
+            provide { std.tasks.PoolTasks } { return run(args, command) }
+            0
+        },
+    }
+}

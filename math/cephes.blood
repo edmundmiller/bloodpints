@@ -1,0 +1,389 @@
+namespace bloodpints
+
+// scipy 1.14.1 special functions reached by PINTS, ported from
+// scipy/special/special/cephes/{igam,pdtr,gamma,ndtr,unity,lanczos}.h (BSD).
+// std::exp/log/pow there are glibc's, so this calls the glibc ports.
+
+priv const CEPHES_MACHEP: f64 = 1.11022302462515654042E-16
+priv const CEPHES_MAXLOG: f64 = 7.09782712893383996732E2
+priv const LANCZOS_G: f64 = 6.024680040776729583740234375
+
+priv const LANCZOS_NUM: [f64; 13] = [
+    0.006061842346248906525783753964555936883222, 0.5098416655656676188125178644804694509993,
+    19.51992788247617482847860966235652136208, 449.9445569063168119446858607650988409623,
+    6955.999602515376140356310115515198987526, 75999.29304014542649875303443598909137092,
+    601859.6171681098786670226533699352302507, 3481712.15498064590882071018964774556468,
+    14605578.08768506808414169982791359218571, 43338889.32467613834773723740590533316085,
+    86363131.28813859145546927288977868422342, 103794043.1163445451906271053616070238554,
+    56906521.91347156388090791033559122686859,
+]
+
+priv const LANCZOS_DEN: [f64; 13] = [
+    1.0, 66.0, 1925.0, 32670.0, 357423.0, 2637558.0, 13339535.0, 45995730.0, 105258076.0,
+    150917976.0, 120543840.0, 39916800.0, 0.0,
+]
+
+priv const LGAM_A: [f64; 5] = [
+    8.11614167470508450300E-4, -5.95061904284301438324E-4, 7.93650340457716943945E-4,
+    -2.77777777730099687205E-3, 8.33333333333331927722E-2,
+]
+
+priv const LGAM_B: [f64; 6] = [
+    -1.37825152569120859100E3, -3.88016315134637840924E4, -3.31612992738871184744E5,
+    -1.16237097492762307383E6, -1.72173700820839662146E6, -8.53555664245765465627E5,
+]
+
+priv const LGAM_C: [f64; 6] = [
+    -3.51815701436523470549E2, -1.70642106651881159223E4, -2.20528590553854454839E5,
+    -1.13933444367982507207E6, -2.53252307177582951285E6, -2.01889141433532773231E6,
+]
+
+priv const NDTR_P: [f64; 9] = [
+    2.46196981473530512524E-10, 5.64189564831068821977E-1, 7.46321056442269912687E0,
+    4.86371970985681366614E1, 1.96520832956077098242E2, 5.26445194995477358631E2,
+    9.34528527171957607540E2, 1.02755188689515710272E3, 5.57535335369399327526E2,
+]
+
+priv const NDTR_Q: [f64; 8] = [
+    1.32281951154744992508E1, 8.67072140885989742329E1, 3.54937778887819891062E2,
+    9.75708501743205489753E2, 1.82390916687909736289E3, 2.24633760818710981792E3,
+    1.65666309194161350182E3, 5.57535340817727675546E2,
+]
+
+priv const NDTR_R: [f64; 6] = [
+    5.64189583547755073984E-1, 1.27536670759978104416E0, 5.01905042251180477414E0,
+    6.16021097993053585195E0, 7.40974269950448939160E0, 2.97886665372100240670E0,
+]
+
+priv const NDTR_S: [f64; 6] = [
+    2.26052863220117276590E0, 9.39603524938001434673E0, 1.20489539808096656605E1,
+    1.70814450747565897222E1, 9.60896809063285878198E0, 3.36907645100081516050E0,
+]
+
+priv const NDTR_T: [f64; 5] = [
+    9.60497373987051638749E0, 9.00260197203842689217E1, 2.23200534594684319226E3,
+    7.00332514112805075473E3, 5.55923013010394962768E4,
+]
+
+priv const NDTR_U: [f64; 5] = [
+    3.35617141647503099647E1, 5.21357949780152679795E2, 4.59432382970980127987E3,
+    2.26290000613890934246E4, 4.92673942608635921086E4,
+]
+
+priv const UNITY_LP: [f64; 7] = [
+    4.5270000862445199635215E-5, 4.9854102823193375972212E-1, 6.5787325942061044846969E0,
+    2.9911919328553073277375E1, 6.0949667980987787057556E1, 5.7112963590585538103336E1,
+    2.0039553499201281259648E1,
+]
+
+priv const UNITY_LQ: [f64; 6] = [
+    1.5062909083469192043167E1, 8.3047565967967209469434E1, 2.2176239823732856465394E2,
+    3.0909872225312059774938E2, 2.1642788614495947685003E2, 6.0118660497603843919306E1,
+]
+
+priv const UNITY_EP: [f64; 3] = [
+    1.2617719307481059087798E-4, 3.0299440770744196129956E-2, 9.9999999999999999991025E-1,
+]
+
+priv const UNITY_EQ: [f64; 4] = [
+    3.0019850513866445504159E-6, 2.5244834034968410419224E-3, 2.2726554820815502876593E-1,
+    2.0000000000000000000897E0,
+]
+
+priv fn polevl(x: f64, coef: [f64]) -> f64 {
+    let ans = coef[0]
+    for c in coef[1..] { ans = ans * x + c }
+    ans
+}
+
+// polevl with an implicit leading coefficient of one.
+priv fn p1evl(x: f64, coef: [f64]) -> f64 {
+    let ans = x + coef[0]
+    for c in coef[1..] { ans = ans * x + c }
+    ans
+}
+
+priv fn lanczos_sum_expg_scaled(x: f64) -> f64 {
+    let large = x.abs() > 1.0
+    let y = if large { 1.0 / x } else { x }
+    let num = LANCZOS_NUM[if large { 12u64 } else { 0u64 }]
+    let den = LANCZOS_DEN[if large { 12u64 } else { 0u64 }]
+    for i in 1..=12u64 {
+        num = num * y + LANCZOS_NUM[if large { 12 - i } else { i }]
+        den = den * y + LANCZOS_DEN[if large { 12 - i } else { i }]
+    }
+    // M == N, so the x^(M-N) correction is pow(x, 0) == 1.
+    num / den
+}
+
+/// cephes `lgam`, for x > 0.
+pub fn cephes_lgam(x: f64) -> f64 {
+    if !x.is_finite() { return x }
+    if x < 13.0 {
+        let z = 1.0f64
+        let p = 0.0f64
+        let u = x
+        while u >= 3.0 {
+            p -= 1.0
+            u = x + p
+            z *= u
+        }
+        while u < 2.0 {
+            if u == 0.0 { return std.f64.INFINITY }
+            z /= u
+            p += 1.0
+            u = x + p
+        }
+        z = z.abs()
+        if u == 2.0 { return glibc_log(z) }
+        p -= 2.0
+        let shifted = x + p
+        let ratio = shifted * polevl(shifted, LGAM_B[..]) / p1evl(shifted, LGAM_C[..])
+        return glibc_log(z) + ratio
+    }
+    if x > 2.556348e305 { return std.f64.INFINITY }
+    let q = (x - 0.5) * glibc_log(x) - x + 0.91893853320467274178f64
+    if x >= 1000.0 {
+        if x > 1.0e8 { return q }
+        let p = 1.0 / (x * x)
+        p = ((7.9365079365079365079365e-4f64 * p - 2.7777777777777777777778e-3) * p
+            + 0.0833333333333333333333) / x
+        return q + p
+    }
+    let p = 1.0 / (x * x)
+    q + polevl(p, LGAM_A[..]) / x
+}
+
+priv fn cephes_erfc(a: f64) -> f64 {
+    if a.is_nan() { return std.f64.NAN }
+    let x = a.abs()
+    if x < 1.0 { return 1.0 - cephes_erf(a) }
+    let z = -a * a
+    if z < -CEPHES_MAXLOG { return if a < 0.0 { 2.0 } else { 0.0 } }
+    z = glibc_exp(z)
+    let p = if x < 8.0 { polevl(x, NDTR_P[..]) } else { polevl(x, NDTR_R[..]) }
+    let q = if x < 8.0 { p1evl(x, NDTR_Q[..]) } else { p1evl(x, NDTR_S[..]) }
+    let y = z * p / q
+    if a < 0.0 { y = 2.0 - y }
+    if y != 0.0 { return y }
+    if a < 0.0 { 2.0 } else { 0.0 }
+}
+
+priv fn cephes_erf(x: f64) -> f64 {
+    if x.is_nan() { return std.f64.NAN }
+    let a = x.abs()
+    // |x| > 1 goes through erfc, which only comes back here below one.
+    let y = if a > 1.0 {
+        1.0 - cephes_erfc(a)
+    } else {
+        let z = a * a
+        a * polevl(z, NDTR_T[..]) / p1evl(z, NDTR_U[..])
+    }
+    if x < 0.0 { -y } else { y }
+}
+
+priv fn cephes_log1p(x: f64) -> f64 {
+    let z = 1.0 + x
+    if z < 0.70710678118654752440f64 || z > 1.41421356237309504880f64 { return glibc_log(z) }
+    z = x * x
+    z = -0.5 * z + x * (z * polevl(x, UNITY_LP[..]) / p1evl(x, UNITY_LQ[..]))
+    x + z
+}
+
+// log(1 + x) - x
+priv fn cephes_log1pmx(x: f64) -> f64 {
+    if x.abs() < 0.5 {
+        let xfac = x
+        let res = 0.0f64
+        for n in 2..500u64 {
+            xfac *= -x
+            let term = xfac / n.to_f64()
+            res += term
+            if term.abs() < CEPHES_MACHEP * res.abs() { break }
+        }
+        return res
+    }
+    cephes_log1p(x) - x
+}
+
+priv fn cephes_expm1(x: f64) -> f64 {
+    if !x.is_finite() {
+        if x.is_nan() || x > 0.0 { return x }
+        return -1.0
+    }
+    if x < -0.5 || x > 0.5 { return glibc_exp(x) - 1.0 }
+    let xx = x * x
+    let r = x * polevl(xx, UNITY_EP[..])
+    r = r / (polevl(xx, UNITY_EQ[..]) - r)
+    r + r
+}
+
+// x^a * exp(-x) / gamma(a)
+priv fn igam_fac(a: f64, x: f64) -> f64 {
+    if (a - x).abs() > 0.4 * a.abs() {
+        let ax = a * glibc_log(x) - x - cephes_lgam(a)
+        if ax < -CEPHES_MAXLOG { return 0.0 }
+        return glibc_exp(ax)
+    }
+    let fac = a + LANCZOS_G - 0.5
+    let res = (fac / glibc_exp(1.0)).sqrt() / lanczos_sum_expg_scaled(a)
+    if a < 200.0 && x < 200.0 {
+        res *= glibc_exp(a - x) * glibc_pow(x / fac, a)
+    } else {
+        let num = x - a - LANCZOS_G + 0.5
+        res *= glibc_exp(a * cephes_log1pmx(num / fac) + x * (0.5 - LANCZOS_G) / fac)
+    }
+    res
+}
+
+priv fn igamc_continued_fraction(a: f64, x: f64) -> f64 {
+    let ax = igam_fac(a, x)
+    if ax == 0.0 { return 0.0 }
+    let y = 1.0 - a
+    let z = x + y + 1.0
+    let c = 0.0f64
+    let pkm2 = 1.0f64
+    let qkm2 = x
+    let pkm1 = x + 1.0
+    let qkm1 = z * x
+    let ans = pkm1 / qkm1
+    for _ in 0..2000u64 {
+        c += 1.0
+        y += 1.0
+        z += 2.0
+        let yc = y * c
+        let pk = pkm1 * z - pkm2 * yc
+        let qk = qkm1 * z - qkm2 * yc
+        let t = 1.0f64
+        if qk != 0.0 {
+            let r = pk / qk
+            t = ((ans - r) / r).abs()
+            ans = r
+        }
+        pkm2 = pkm1
+        pkm1 = pk
+        qkm2 = qkm1
+        qkm1 = qk
+        if pk.abs() > 4.503599627370496e15 {
+            pkm2 *= 2.22044604925031308085e-16f64
+            pkm1 *= 2.22044604925031308085e-16f64
+            qkm2 *= 2.22044604925031308085e-16f64
+            qkm1 *= 2.22044604925031308085e-16f64
+        }
+        if t <= CEPHES_MACHEP { break }
+    }
+    ans * ax
+}
+
+priv fn igam_series(a: f64, x: f64) -> f64 {
+    let ax = igam_fac(a, x)
+    if ax == 0.0 { return 0.0 }
+    let r = a
+    let c = 1.0f64
+    let ans = 1.0f64
+    for _ in 0..2000u64 {
+        r += 1.0
+        c *= x / r
+        ans += c
+        if c <= CEPHES_MACHEP * ans { break }
+    }
+    ans * ax / a
+}
+
+// DLMF 8.7.3. Only reachable here with integer a, where lgam1p(1) is zero.
+priv fn igamc_series(a: f64, x: f64) -> f64 {
+    let fac = 1.0f64
+    let sum = 0.0f64
+    for n in 1..2000u64 {
+        fac *= -x / n.to_f64()
+        let term = fac / (a + n.to_f64())
+        sum += term
+        if term.abs() <= CEPHES_MACHEP * sum.abs() { break }
+    }
+    let logx = glibc_log(x)
+    let lg1p = if a == 1.0 { 0.0 } else { cephes_lgam(a + 1.0) }
+    let term = -cephes_expm1(a * logx - lg1p)
+    term - glibc_exp(a * logx - cephes_lgam(a)) * sum
+}
+
+// DLMF 8.12.3 / 8.12.4; sgn is -1 for igam and +1 for igamc.
+priv fn igam_asymptotic(a: f64, x: f64, sgn: f64) -> f64 {
+    let lambda = x / a
+    let sigma = (x - a) / a
+    let eta = 0.0f64
+    if lambda > 1.0 {
+        eta = (-2.0 * cephes_log1pmx(sigma)).sqrt()
+    } else if lambda < 1.0 {
+        eta = -(-2.0 * cephes_log1pmx(sigma)).sqrt()
+    }
+    let res = 0.5 * cephes_erfc(sgn * eta * (a / 2.0).sqrt())
+    let etapow = [1.0f64; 25]
+    let maxpow: u64 = 0
+    let sum = 0.0f64
+    let afac = 1.0f64
+    let absoldterm = std.f64.INFINITY
+    for k in 0..25u64 {
+        let ck = f64.from_bits(IGAM_ASYMP_D[25 * k])
+        for n in 1..25u64 {
+            if n > maxpow {
+                etapow[n] = eta * etapow[n - 1]
+                maxpow += 1
+            }
+            let ckterm = f64.from_bits(IGAM_ASYMP_D[25 * k + n]) * etapow[n]
+            ck += ckterm
+            if ckterm.abs() < CEPHES_MACHEP * ck.abs() { break }
+        }
+        let term = ck * afac
+        let absterm = term.abs()
+        if absterm > absoldterm { break }
+        sum += term
+        if absterm < CEPHES_MACHEP * sum.abs() { break }
+        absoldterm = absterm
+        afac /= a
+    }
+    res += sgn * glibc_exp(-0.5 * a * eta * eta) * sum / (2.0f64 * std.f64.PI * a).sqrt()
+    res
+}
+
+priv fn igam_uses_asymptotic(a: f64, x: f64) -> bool {
+    let ratio = (x - a).abs() / a
+    (a > 20.0 && a < 200.0 && ratio < 0.3) || (a > 200.0 && ratio < 4.5 / a.sqrt())
+}
+
+/// Regularized lower incomplete gamma, for a > 0 and x >= 0.
+pub fn cephes_igam(a: f64, x: f64) -> f64 requires a > 0.0 && x >= 0.0 {
+    if x == 0.0 { return 0.0 }
+    if a.is_infinite() { return if x.is_infinite() { std.f64.NAN } else { 0.0 } }
+    if x.is_infinite() { return 1.0 }
+    if igam_uses_asymptotic(a, x) { return igam_asymptotic(a, x, -1.0) }
+    if x > 1.0 && x > a { return 1.0 - cephes_igamc_above(a, x) }
+    igam_series(a, x)
+}
+
+// igamc for the only domain igam sends it: x > 1, x > a, outside the
+// asymptotic regime.
+priv fn cephes_igamc_above(a: f64, x: f64) -> f64 {
+    if x > 1.1 { return igamc_continued_fraction(a, x) }
+    if x * 1.1 < a { return 1.0 - igam_series(a, x) }
+    igamc_series(a, x)
+}
+
+/// `scipy.stats.poisson.sf(k, mu)`: P(X > floor(k)), with scipy's clipping.
+pub fn poisson_sf(k: f64, mu: f64) -> f64 {
+    if !(mu >= 0.0) || k.is_nan() { return std.f64.NAN }
+    let floor = k.floor()
+    if floor < 0.0 { return 1.0 }
+    if mu == 0.0 { return 0.0 }
+    let p = cephes_igam(floor + 1.0, mu)
+    if p < 0.0 { return 0.0 }
+    if p > 1.0 { return 1.0 }
+    p
+}
+
+/// `scipy.stats.poisson.pmf(k, mu)` for integral k >= 0.
+pub fn poisson_pmf(k: u64, mu: f64) -> f64 requires mu > 0.0 {
+    let kf = k.to_f64()
+    let xlogy = if k == 0 { 0.0 } else { kf * glibc_log(mu) }
+    let p = glibc_exp(xlogy - cephes_lgam(kf + 1.0) - mu)
+    if p > 1.0 { 1.0 } else { p }
+}

@@ -1,0 +1,99 @@
+namespace bloodpints
+
+// The numpy 2.1 / pandas 2.2 reductions PINTS goes through. Float reductions
+// are pairwise inside 8192-element buffers, so their rounding depends on order.
+
+priv const NPY_BUFSIZE: u64 = 8192
+priv const PW_BLOCKSIZE: u64 = 128
+
+priv fn pairwise_sum(a: [f64]) -> f64 {
+    let n = a.len()
+    if n < 8 {
+        let res = -0.0f64
+        for v in a { res += v }
+        return res
+    }
+    if n <= PW_BLOCKSIZE {
+        let r0 = a[0]
+        let r1 = a[1]
+        let r2 = a[2]
+        let r3 = a[3]
+        let r4 = a[4]
+        let r5 = a[5]
+        let r6 = a[6]
+        let r7 = a[7]
+        let i: u64 = 8
+        while i < n - n % 8 {
+            r0 += a[i]
+            r1 += a[i + 1]
+            r2 += a[i + 2]
+            r3 += a[i + 3]
+            r4 += a[i + 4]
+            r5 += a[i + 5]
+            r6 += a[i + 6]
+            r7 += a[i + 7]
+            i += 8
+        }
+        let res = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7))
+        while i < n {
+            res += a[i]
+            i += 1
+        }
+        return res
+    }
+    let half = n / 2
+    half -= half % 8
+    pairwise_sum(a[..half]) + pairwise_sum(a[half..])
+}
+
+/// `np.sum` of a contiguous float64 array.
+pub fn np_sum(a: [f64]) -> f64 {
+    let res = 0.0f64
+    let start: u64 = 0
+    while start < a.len() {
+        let end = std.num.min(start + NPY_BUFSIZE, a.len())
+        res += pairwise_sum(a[start..end])
+        start = end
+    }
+    res
+}
+
+priv fn sorted_f64(values: [f64]) -> Vec<f64> {
+    let s: Vec<f64> = Vec.with_capacity(values.len())
+    for v in values { s.push(v) }
+    s.sort_by() { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+    s
+}
+
+// numpy's linear interpolation between order statistics of sorted data.
+priv fn np_quantile_sorted(sorted: [f64], q: f64) -> f64 {
+    let n = sorted.len()
+    if n == 0 { return std.f64.NAN }
+    let virtual = (n - 1).to_f64() * q
+    if virtual >= (n - 1).to_f64() { return sorted[n - 1] }
+    if virtual < 0.0 { return sorted[0] }
+    let previous = virtual.floor()
+    let i = previous.to_u64()
+    let a = sorted[i]
+    let b = sorted[i + 1]
+    let t = virtual - previous
+    let diff = b - a
+    if t >= 0.5 { return b - diff * (1.0 - t) }
+    a + diff * t
+}
+
+/// `np.quantile(values, q)`.
+pub fn np_quantile(values: [f64], q: f64) -> f64 {
+    np_quantile_sorted(sorted_f64(values).view_of(), q)
+}
+
+// `pandas.Series.quantile(q)` goes through np.percentile(q * 100), which
+// divides by 100 again and can move q by one ulp.
+priv fn pandas_quantile_sorted(sorted: [f64], q: f64) -> f64 {
+    np_quantile_sorted(sorted, q * 100.0 / 100.0)
+}
+
+/// `np.mean` of a short list.
+pub fn np_mean(a: [f64]) -> f64 requires a.len() > 0 {
+    np_sum(a) / a.len().to_f64()
+}

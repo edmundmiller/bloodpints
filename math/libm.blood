@@ -1,0 +1,186 @@
+namespace bloodpints
+
+// glibc 2.37 x86_64 (SSE2 path) exp, log and pow, transcribed from the oracle
+// container's libm.so.6 (ARM optimized-routines algorithms). The host libm is
+// not used: macOS differs from glibc by one ulp often enough to change p-values.
+// Operation order is significant; do not reassociate.
+
+priv fn libm_d(bits: u64) -> f64 { f64.from_bits(bits) }
+
+@inline
+priv fn libm_top12(x: f64) -> u64 { x.to_bits() >> 52 }
+
+/// glibc `exp`.
+pub fn glibc_exp(x: f64) -> f64 {
+    let abstop = libm_top12(x) & 0x7ff
+    if abstop.wrapping_sub(0x3c9) >= 0x3f {
+        if abstop < 0x3c9 { return 1.0 + x }
+        if abstop >= 0x409 {
+            if x.to_bits() == 0xfff0000000000000 { return 0.0 }
+            if abstop >= 0x7ff { return 1.0 + x }
+            return if x < 0.0 { 0.0 } else { std.f64.INFINITY }
+        }
+        abstop = 0
+    }
+    let z = libm_d(LIBM_EXP_HEAD[0]) * x
+    let shift = libm_d(LIBM_EXP_HEAD[1])
+    let kd = z + shift
+    let ki = kd.to_bits()
+    kd = kd - shift
+    let r = kd * libm_d(LIBM_EXP_HEAD[2]) + x + kd * libm_d(LIBM_EXP_HEAD[3])
+    libm_exp_finish(r, ki, abstop, 0.0)
+}
+
+// Shared tail of exp and pow: 2^(k/128) * exp(r), with `tail` carrying pow's
+// low part of the logarithm (already folded into r by the caller).
+@inline
+priv fn libm_exp_finish(r: f64, ki: u64, abstop: u64, extra: f64) -> f64 {
+    let idx = 2 * (ki % 128)
+    let top = ki << 45
+    let tail = libm_d(LIBM_EXP_TAB[idx])
+    let sbits = LIBM_EXP_TAB[idx + 1].wrapping_add(top)
+    let r2 = r * r
+    let tmp = tail + r + r2 * (libm_d(LIBM_EXP_HEAD[4]) + r * libm_d(LIBM_EXP_HEAD[5]))
+        + r2 * r2 * (libm_d(LIBM_EXP_HEAD[6]) + r * libm_d(LIBM_EXP_HEAD[7]))
+    if abstop == 0 { return libm_exp_special(tmp, sbits, ki) + extra }
+    let scale = libm_d(sbits)
+    scale + scale * tmp
+}
+
+// Results that overflow or underflow the scale (|x| >= 512).
+priv fn libm_exp_special(tmp: f64, sbits: u64, ki: u64) -> f64 {
+    if (ki & 0x80000000) == 0 {
+        let scale = libm_d(sbits.wrapping_sub(1009u64 << 52))
+        return libm_d(0x7f00000000000000) * (scale + scale * tmp)
+    }
+    let scale = libm_d(sbits.wrapping_add(1022u64 << 52))
+    let y = scale + scale * tmp
+    if y < 1.0 {
+        let lo = scale - y + scale * tmp
+        let hi = 1.0 + y
+        lo = 1.0 - hi + y + lo
+        y = hi + lo - 1.0
+        if y == 0.0 { y = 0.0 }
+    }
+    libm_d(0x0010000000000000) * y
+}
+
+/// glibc `log`.
+pub fn glibc_log(x: f64) -> f64 {
+    let ix = x.to_bits()
+    if ix.wrapping_sub(0x3fee000000000000) <= 0x308ffffffffff {
+        if ix == 0x3ff0000000000000 { return 0.0 }
+        return libm_log_near_one(x)
+    }
+    let top = ix >> 48
+    if top.wrapping_sub(0x10) > 0x7fdf {
+        if ix << 1 == 0 { return std.f64.NEG_INFINITY }
+        if ix == 0x7ff0000000000000 { return x }
+        if (top & 0x8000) != 0 || (top & 0x7ff0) == 0x7ff0 { return std.f64.NAN }
+        ix = (x * libm_d(0x4330000000000000)).to_bits().wrapping_sub(52u64 << 52)
+    }
+    let tmp = ix.wrapping_sub(0x3fe6000000000000)
+    let i = 2 * ((tmp >> 45) & 127)
+    let k = tmp.cast_signed() >> 52
+    let iz = ix.wrapping_sub(tmp & 0xfff0000000000000)
+    let r = (libm_d(iz) - libm_d(LIBM_LOG_TAB2[i]) - libm_d(LIBM_LOG_TAB2[i + 1])) * libm_d(LIBM_LOG_TAB[i])
+    let kd = k.to_f64()
+    let w = kd * libm_d(LIBM_LOG_HEAD[0]) + libm_d(LIBM_LOG_TAB[i + 1])
+    let hi = w + r
+    let lo = w - hi + r + kd * libm_d(LIBM_LOG_HEAD[1])
+    let r2 = r * r
+    let poly = libm_d(LIBM_LOG_HEAD[3]) + r * libm_d(LIBM_LOG_HEAD[4])
+        + r2 * (libm_d(LIBM_LOG_HEAD[5]) + r * libm_d(LIBM_LOG_HEAD[6]))
+    r * r2 * poly + (lo + r2 * libm_d(LIBM_LOG_HEAD[2])) + hi
+}
+
+priv fn libm_log_near_one(x: f64) -> f64 {
+    let r = x - 1.0
+    let r2 = r * r
+    let r3 = r * r2
+    let tail = libm_d(LIBM_LOG_HEAD[14]) + r * libm_d(LIBM_LOG_HEAD[15]) + r2 * libm_d(LIBM_LOG_HEAD[16])
+        + r3 * libm_d(LIBM_LOG_HEAD[17])
+    let middle = libm_d(LIBM_LOG_HEAD[11]) + r * libm_d(LIBM_LOG_HEAD[12]) + r2 * libm_d(LIBM_LOG_HEAD[13])
+    let first = libm_d(LIBM_LOG_HEAD[8]) + r * libm_d(LIBM_LOG_HEAD[9]) + r2 * libm_d(LIBM_LOG_HEAD[10])
+    let y = r3 * (first + r3 * (middle + r3 * tail))
+    let w = r * libm_d(0x41a0000000000000)
+    let rhi = r + w - w
+    let rlo = r - rhi
+    let b0 = libm_d(LIBM_LOG_HEAD[7])
+    w = rhi * rhi * b0
+    let hi = r + w
+    let lo = r - hi + w
+    lo += b0 * rlo * (rhi + r)
+    y + lo + hi
+}
+
+/// glibc `pow` for positive x (the only case the port reaches); y finite.
+pub fn glibc_pow(x: f64, y: f64) -> f64 requires x >= 0.0 {
+    if y == 0.0 || x == 1.0 { return 1.0 }
+    if x == 0.0 { return if y > 0.0 { 0.0 } else { std.f64.INFINITY } }
+    let ix = x.to_bits()
+    if ix >= 0x7ff0000000000000 { return if y > 0.0 { x } else { 1.0 / x } }
+    let abs_y = libm_top12(y) & 0x7ff
+    if abs_y.wrapping_sub(0x3be) >= 0x80 {
+        if abs_y < 0x3be { return 1.0 + y }
+        return if (x > 1.0) == (y > 0.0) { std.f64.INFINITY } else { 0.0 }
+    }
+    if ix < 0x0010000000000000 {
+        ix = ((x * libm_d(0x4330000000000000)).to_bits() & 0x7fffffffffffffff).wrapping_sub(52u64 << 52)
+    }
+    let tmp = ix.wrapping_sub(0x3fe6955500000000)
+    let i = 3 * ((tmp >> 45) & 127)
+    let k = tmp.cast_signed() >> 52
+    let iz = ix.wrapping_sub(tmp & 0xfff0000000000000)
+    let z = libm_d(iz)
+    let invc = libm_d(LIBM_POW_TAB[i])
+    let logc = libm_d(LIBM_POW_TAB[i + 1])
+    let logctail = libm_d(LIBM_POW_TAB[i + 2])
+    let kd = k.to_f64()
+    let zhi = libm_d(iz.wrapping_add(0x80000000) & 0xffffffff00000000)
+    let zlo = z - zhi
+    let rhi = zhi * invc - 1.0
+    let rlo = zlo * invc
+    let r = rhi + rlo
+    let t1 = kd * libm_d(LIBM_POW_HEAD[0]) + logc
+    let t2 = t1 + r
+    let lo1 = kd * libm_d(LIBM_POW_HEAD[1]) + logctail
+    let lo2 = t1 - t2 + r
+    let a0 = libm_d(LIBM_POW_HEAD[2])
+    let ar = a0 * r
+    let ar2 = r * ar
+    let ar3 = r * ar2
+    let arhi = a0 * rhi
+    let rarhi = rhi * arhi
+    let hi = t2 + rarhi
+    let lo3 = rlo * (ar + arhi)
+    let lo4 = t2 - hi + rarhi
+    let p = ar3 * (libm_d(LIBM_POW_HEAD[3]) + r * libm_d(LIBM_POW_HEAD[4])
+        + ar2 * (libm_d(LIBM_POW_HEAD[5]) + r * libm_d(LIBM_POW_HEAD[6])
+        + ar2 * (libm_d(LIBM_POW_HEAD[7]) + r * libm_d(LIBM_POW_HEAD[8]))))
+    let lo = lo1 + lo2 + lo3 + lo4 + p
+    let loghi = hi + lo
+    let logtail = hi - loghi + lo
+    let yhi = libm_d(y.to_bits() & 0xfffffffff8000000)
+    let ylo = y - yhi
+    let lhi = libm_d(loghi.to_bits() & 0xfffffffff8000000)
+    let llo = loghi - lhi + logtail
+    libm_pow_exp(yhi * lhi, ylo * lhi + y * llo)
+}
+
+priv fn libm_pow_exp(x: f64, xtail: f64) -> f64 {
+    let abstop = libm_top12(x) & 0x7ff
+    if abstop.wrapping_sub(0x3c9) >= 0x3f {
+        if abstop < 0x3c9 { return 1.0 + x }
+        if abstop >= 0x409 { return if x < 0.0 { 0.0 } else { std.f64.INFINITY } }
+        abstop = 0
+    }
+    let z = libm_d(LIBM_EXP_HEAD[0]) * x
+    let shift = libm_d(LIBM_EXP_HEAD[1])
+    let kd = z + shift
+    let ki = kd.to_bits()
+    kd = kd - shift
+    let r = x + kd * libm_d(LIBM_EXP_HEAD[2]) + kd * libm_d(LIBM_EXP_HEAD[3])
+    r += xtail
+    libm_exp_finish(r, ki, abstop, 0.0)
+}

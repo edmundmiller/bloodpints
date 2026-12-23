@@ -1,0 +1,54 @@
+namespace bloodpints
+
+// Python logging as PINTS configures it: every "PINTS - Caller" record goes to
+// stderr and to peakcalling_<date>_<pid>.log, each with its own time format.
+
+/// The open log file.
+pub struct Log { priv file: std.os.Fd }
+
+// Local time, or UTC when the zone cannot answer.
+priv fn civil_now() -> std.time.DateTime needs { std.sys.Clock } {
+    let now = std.sys.Clock.wall()
+    std.time.local(now) catch { std.sys.IoError { .. } => std.time.utc(now) }
+}
+
+/// `os.path.join` for two parts.
+pub fn path_join(directory: str, name: str) -> str {
+    if name.starts_with("/") || directory == "" { return name.clone() }
+    if directory.ends_with("/") { return "$directory$name" }
+    "$directory/$name"
+}
+
+/// Create `<save_to>/peakcalling_<stamp>_<pid>.log`.
+pub fn open_log(save_to: str) -> Log needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let stamp = std.time.format_civil(civil_now(), "%Y_%m_%d_%H_%M_%S")
+    let name = "peakcalling_${stamp}_${std.os.current_pid()}.log"
+    Log { file: std.sys.Fs.open(path_join(save_to, name), .Append)? }
+}
+
+pub fn Log.close(move log: Log) needs { std.sys.Fs } {
+    let Log { file } = move log
+    std.sys.Fs.close_quiet(move file)
+}
+
+priv fn emit(log: Log, level: str, message: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let now = civil_now()
+    let date = std.time.format_civil(now, "%Y-%m-%d %H:%M:%S")
+    let millis = std.time.format_civil(now, "%N")
+    let line = "PINTS - Caller - $date,${millis[..3]} - $level: $message\n"
+    std.sys.Fs.write_all(log.file, std.bytes.of_str(line).view_of()) catch { std.sys.IoError { .. } => {} }
+    let short = std.time.format_civil(now, "%d-%b-%y %H:%M:%S")
+    std.sys.Stdio.eprintln("PINTS - Caller - $short - $level: $message")
+}
+
+pub fn Log.info(log: Log, message: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    emit(log, "INFO", message)
+}
+
+pub fn Log.warning(log: Log, message: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    emit(log, "WARNING", message)
+}
+
+pub fn Log.error(log: Log, message: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    emit(log, "ERROR", message)
+}

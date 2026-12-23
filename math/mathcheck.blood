@@ -1,0 +1,75 @@
+namespace bloodpints
+
+// Differential harness for scripts/mathcheck.sh: reads "fn a b" lines (operands
+// as 16 hex digits of the f64, or a CSV token for `parse`) and prints results.
+
+priv fn hex_value(text: [u8]) -> u64 {
+    let v: u64 = 0
+    for c in text {
+        v = v * 16 + (if c <= '9' { c - '0' } else { c - 'a' + 10 }).to_u64()
+    }
+    v
+}
+
+priv fn push_hex_bits(mut out: std.bytes.Bytes, x: f64) {
+    let bits = if x.is_nan() { 0x7ff8000000000000u64 } else { x.to_bits() }
+    for i in 0..16u64 {
+        out.push_byte("0123456789abcdef".byte((bits >> (60 - 4 * i)) & 15))
+    }
+}
+
+priv fn mathcheck_line(mut out: std.bytes.Bytes, line: str) {
+    let parts = line.split(" ")
+    if parts.len() < 2 { return }
+    let name = parts[0].clone()
+    if name == "parse" {
+        push_hex_bits(mut out, pandas_strtod(parts[1]))
+        out.push_byte('\n')
+        return
+    }
+    let a = f64.from_bits(hex_value(parts[1]))
+    let b = if parts.len() > 2 { f64.from_bits(hex_value(parts[2])) } else { 0.0 }
+    if name == "repr" {
+        out.push_str(py_repr(a))
+    } else if name == "fixed6" {
+        out.push_str(py_fixed6(a))
+    } else {
+        let y = if name == "exp" {
+            glibc_exp(a)
+        } else if name == "log" {
+            glibc_log(a)
+        } else if name == "log1p" {
+            glibc_log1p(a)
+        } else if name == "expm1" {
+            glibc_expm1(a)
+        } else if name == "log10" {
+            glibc_log10(a)
+        } else if name == "pow" {
+            glibc_pow(a, b)
+        } else if name == "lgam" {
+            cephes_lgam(a)
+        } else if name == "sf" {
+            poisson_sf(a, b)
+        } else {
+            std.f64.NAN
+        }
+        push_hex_bits(mut out, y)
+    }
+    out.push_byte('\n')
+}
+
+/// Hidden `bloodpints __mathcheck` subcommand.
+pub fn mathcheck() -> u8 needs { std.sys.Stdio } {
+    let input = std.bytes.Bytes.new()
+    let n: u64 = 1
+    while n > 0 {
+        n = std.sys.Stdio.read_in(mut input) catch { std.sys.IoError { .. } => return 1 }
+    }
+    let text = input.to_str() catch { std.Malformed { .. } => return 1 }
+    let out = std.bytes.Bytes.new()
+    for line in text.lines() {
+        mathcheck_line(mut out, line)
+    }
+    std.sys.Stdio.write_out(out.view_of()) catch { std.sys.IoError { .. } => return 1 }
+    0
+}

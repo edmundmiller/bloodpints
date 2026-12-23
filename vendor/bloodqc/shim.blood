@@ -1,0 +1,8 @@
+namespace bloodqc
+
+// The one declaration bam_pipeline.blood needs from bloodqc @ 16526480f1507f5852e00420f0b003db01e42b96
+// bloodqc/engine/qc_plan.blood, copied without the rest of that module.
+
+/// Half-open physical record ordinal range of a tile, with a stable group ID.
+@derive(Copy)
+pub struct QcTileRange { pub id: u64, pub first: u64, pub end: u64 }

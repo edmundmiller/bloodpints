@@ -1,0 +1,150 @@
+namespace bloodpints
+
+// `bedtools sort` 2.31.1: contigs in byte order, then libstdc++ `std::sort` by
+// start within each. std::sort is not stable, and the tie order shows through
+// in the columns `bedtools merge` collapses, so it is reproduced exactly.
+
+/// A record to order: its start and its position in the input file.
+@derive(Copy)
+pub struct SortKey { pub start: u64, pub index: u64 }
+
+priv const INSERTION_LIMIT: u64 = 16
+
+priv fn swap_keys(mut v: [SortKey], a: u64, b: u64) {
+    let t = v[a]
+    v[a] = v[b]
+    v[b] = t
+}
+
+priv fn median_to_first(mut v: [SortKey], result: u64, a: u64, b: u64, c: u64) {
+    if v[a].start < v[b].start {
+        if v[b].start < v[c].start {
+            swap_keys(mut v, result, b)
+        } else if v[a].start < v[c].start {
+            swap_keys(mut v, result, c)
+        } else {
+            swap_keys(mut v, result, a)
+        }
+    } else if v[a].start < v[c].start {
+        swap_keys(mut v, result, a)
+    } else if v[b].start < v[c].start {
+        swap_keys(mut v, result, c)
+    } else {
+        swap_keys(mut v, result, b)
+    }
+}
+
+priv fn partition_pivot(mut v: [SortKey], first: u64, last: u64) -> u64 {
+    median_to_first(mut v, first, first + 1, first + (last - first) / 2, last - 1)
+    let lo = first + 1
+    let hi = last
+    loop {
+        while v[lo].start < v[first].start { lo += 1 }
+        hi -= 1
+        while v[first].start < v[hi].start { hi -= 1 }
+        if !(lo < hi) { return lo }
+        swap_keys(mut v, lo, hi)
+        lo += 1
+    }
+}
+
+priv fn push_heap(mut v: [SortKey], first: u64, hole: u64, top: u64, value: SortKey) {
+    let at = hole
+    while at > top {
+        let parent = (at - 1) / 2
+        if !(v[first + parent].start < value.start) { break }
+        v[first + at] = v[first + parent]
+        at = parent
+    }
+    v[first + at] = value
+}
+
+priv fn adjust_heap(mut v: [SortKey], first: u64, hole: u64, length: u64, value: SortKey) {
+    let at = hole
+    let child = hole
+    while child < (length - 1) / 2 {
+        child = 2 * (child + 1)
+        if v[first + child].start < v[first + child - 1].start { child -= 1 }
+        v[first + at] = v[first + child]
+        at = child
+    }
+    if length % 2 == 0 && child == (length - 2) / 2 {
+        child = 2 * (child + 1)
+        v[first + at] = v[first + child - 1]
+        at = child - 1
+    }
+    push_heap(mut v, first, at, hole, value)
+}
+
+// The depth-limit fallback: std::partial_sort over the whole range.
+priv fn heap_sort(mut v: [SortKey], first: u64, last: u64) {
+    let length = last - first
+    if length < 2 { return }
+    let parent = (length - 2) / 2
+    loop {
+        adjust_heap(mut v, first, parent, length, v[first + parent])
+        if parent == 0 { break }
+        parent -= 1
+    }
+    let end = last
+    while end - first > 1 {
+        end -= 1
+        let value = v[end]
+        v[end] = v[first]
+        adjust_heap(mut v, first, 0, end - first, value)
+    }
+}
+
+priv fn introsort_loop(mut v: [SortKey], first: u64, last: u64, depth: u64) {
+    let end = last
+    let left = depth
+    while end - first > INSERTION_LIMIT {
+        if left == 0 {
+            heap_sort(mut v, first, end)
+            return
+        }
+        left -= 1
+        let cut = partition_pivot(mut v, first, end)
+        introsort_loop(mut v, cut, end, left)
+        end = cut
+    }
+}
+
+priv fn unguarded_insert(mut v: [SortKey], at: u64) {
+    let value = v[at]
+    let hole = at
+    while value.start < v[hole - 1].start {
+        v[hole] = v[hole - 1]
+        hole -= 1
+    }
+    v[hole] = value
+}
+
+priv fn insertion_sort(mut v: [SortKey], first: u64, last: u64) {
+    for i in first + 1..last {
+        if v[i].start < v[first].start {
+            let value = v[i]
+            let k = i
+            while k > first {
+                v[k] = v[k - 1]
+                k -= 1
+            }
+            v[first] = value
+        } else {
+            unguarded_insert(mut v, i)
+        }
+    }
+}
+
+/// libstdc++ `std::sort` with a by-start comparison.
+pub fn std_sort_by_start(mut v: [SortKey]) {
+    let n = v.len()
+    if n == 0 { return }
+    introsort_loop(mut v, 0, n, 2 * (63 - n.leading_zeros()))
+    if n > INSERTION_LIMIT {
+        insertion_sort(mut v, 0, INSERTION_LIMIT)
+        for i in INSERTION_LIMIT..n { unguarded_insert(mut v, i) }
+    } else {
+        insertion_sort(mut v, 0, n)
+    }
+}

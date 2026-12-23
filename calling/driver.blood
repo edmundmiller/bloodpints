@@ -1,0 +1,383 @@
+namespace bloodpints
+
+// pints/calling_engine.py: peak_calling, peaks_single_strand, show_parameter_info
+// and on_the_fly_qc, with the per-contig work spread over `--thread` workers.
+
+/// PINTS logs the message and exits 1.
+@derive(Show)
+pub struct PintsFailure { pub message: str }
+
+priv const BORDER: u64 = 64
+
+/// Everything peak_calling reads from the command line.
+pub struct Config {
+    bam: str
+    save_to: str
+    prefix: str
+    exp_type: str
+    rule: ReadRule
+    mapq: i64
+    contig_prefix: str
+    filters: Vec<str>
+    threads: i64
+    donor: f64
+    ce_trigger: i64
+    join_distance: i64
+    min_mu_percent: f64
+    eler_lower_bound: f64
+    window: WindowRule
+    filter: FilterRule
+    pair: PairRule
+    disable_qc: bool
+    strict_qc: bool
+}
+
+// get_read_signal's protocol table; named protocols ignore --reverse-complement.
+priv fn read_rule(exp_type: str, seq_rc: bool) -> ReadRule {
+    let layout = if exp_type == "PROcap" || exp_type == "GROcap" || exp_type == "GROseq" || exp_type == "CAGE" ||
+        exp_type == "NETCAGE" || exp_type == "csRNAseq" {
+        ("R_5", false)
+    } else if exp_type == "PROseq" {
+        ("R_5", true)
+    } else if exp_type == "CoPRO" {
+        ("R2_5", false)
+    } else if exp_type == "RAMPAGE" || exp_type == "STRIPEseq" {
+        ("R1_5", false)
+    } else {
+        (exp_type.clone(), seq_rc)
+    }
+    let (kind, reverse_complement) = move layout
+    let mate: u8 = if kind.starts_with("R1") { 1 } else if kind.starts_with("R2") { 2 } else { 0 }
+    ReadRule { mate, three_prime: kind.ends_with("3"), reverse_complement }
+}
+
+priv fn refuse(message: str) -> Config fails { PintsFailure } { fail PintsFailure { message: message.clone() } }
+
+/// Validate the namespace; unsupported inputs get a clear error.
+pub fn configure(args: Namespace) -> Config fails { PintsFailure } {
+    if args.words_of("bw_pl") is .Some(_) || args.words_of("bw_mn") is .Some(_) {
+        return refuse("bloodpints does not support BigWig input (--bw-pl/--bw-mn); use --bam-file")?
+    }
+    if args.words_of("ct_bam") is .Some(_) || args.words_of("ct_bw_pl") is .Some(_) || args.words_of("ct_bw_mn") is .Some(_) {
+        return refuse("bloodpints does not support control/input tracks (--ct-*)")?
+    }
+    if args.text_of("annotation_gtf") is .Some(_) {
+        return refuse("bloodpints does not support --annotation-gtf")?
+    }
+    if args.text_of("epig_annotation") is .Some(e) && e != "" {
+        return refuse("bloodpints does not support --epig-annotation")?
+    }
+    if args.flag_of("output_diagnostics") { return refuse("bloodpints does not support --debug")? }
+    let .Some(files) = args.words_of("bam_file") else {
+        return refuse("You must provide PINTS a BAM file (--bam-file) or two bigwig files (--bw-pl and --bw-mn) for the experiment")?
+    }
+    if files.len() != 1 {
+        return refuse("bloodpints supports exactly one --bam-file per run, got ${files.len()}")?
+    }
+    let exp_type = args.text_of("bam_parser") ?? "CoPRO"
+    let fdr_target = args.real_of("fdr_target")
+    let method_name = args.text_of("adjust_method") ?? "fdr_bh"
+    let method: Adjust = if method_name == "bonferroni" {
+        .Bonferroni
+    } else if method_name == "fdr_tsbh" {
+        .FdrTsbh
+    } else if method_name == "fdr_tsbky" {
+        .FdrTsbky
+    } else {
+        .FdrBh
+    }
+    let top_peak_threshold = args.real_of("top_peak_threshold")
+    let min_mu_percent = args.real_of("min_mu_percent")
+    if !(top_peak_threshold >= 0.0 && top_peak_threshold <= 1.0) {
+        return refuse("--top-peak-threshold must be in [0, 1]")?
+    }
+    if !(min_mu_percent >= 0.0 && min_mu_percent <= 1.0) { return refuse("--min-mu-percent must be in [0, 1]")? }
+    let join_distance = args.number_of("peak_distance")
+    if join_distance < 0 { return refuse("distance need to be >= 0")? }
+    let threads = args.number_of("thread_n")
+    if threads < 1 { return refuse("Number of processes must be at least 1")? }
+    let small = args.number_of("small_peak_threshold")
+    let poisson_model = (args.text_of("model") ?? "ZIP") == "Poisson"
+    let filters = args.words_of("filters") ?? []
+    Config {
+        bam: files[0].clone(),
+        save_to: args.text_of("save_to") ?? ".",
+        prefix: args.text_of("file_prefix") ?? "",
+        rule: read_rule(exp_type, args.flag_of("seq_rc")),
+        exp_type: move exp_type,
+        mapq: args.number_of("mapq_threshold"),
+        contig_prefix: args.text_of("chromosome_startswith") ?? "chr",
+        filters: move filters,
+        threads,
+        donor: args.real_of("donor_tolerance"),
+        ce_trigger: args.number_of("ce_trigger"),
+        join_distance,
+        min_mu_percent,
+        eler_lower_bound: args.real_of("eler_lower_bound"),
+        window: WindowRule {
+            poisson_model,
+            peak_iqr: (args.text_of("iqr_strategy") ?? "bgIQR") == "pkIQR",
+            disable_ler: args.flag_of("disable_ler"),
+            enhanced: args.flag_of("enable_eler"),
+            fdr_target,
+            background_floor: 0.0,
+            dense_threshold: 0.0,
+        },
+        filter: FilterRule {
+            fdr_target, method, small_peak_threshold: small, top_peak_threshold,
+            disable_small: args.flag_of("disable_small"), disable_qc: args.flag_of("disable_qc"),
+        },
+        // merge_opposite_peaks reads "stringent_only", which the CLI never sets.
+        pair: PairRule {
+            fdr_target,
+            window_size_threshold: args.number_of("window_size_threshold"),
+            keep_sticks: args.flag_of("keep_sticks"),
+            close_threshold: args.number_of("close_threshold"),
+            min_len_opposite_peaks: args.number_of("min_len_opposite_peaks"),
+            div_size_min: args.number_of("div_size_min"),
+            summit_dist_min: args.number_of("summit_dist_min"),
+        },
+        disable_qc: args.flag_of("disable_qc"),
+        strict_qc: args.flag_of("strict_qc"),
+    }
+}
+
+// Parameters show_parameter_info pops or treats as testing-only.
+priv fn is_hidden_parameter(dest: str) -> bool {
+    let hidden: Vec<str> = ["bam_file", "bam_parser", "bw_pl", "bw_mn", "ct_bam", "ct_bw_pl", "ct_bw_mn", "check_updates",
+        "annotation_gtf", "tss_extension", "focused_chrom", "window_size_threshold", "ce_trigger",
+        "peak_distance", "peak_width", "div_size_min", "summit_dist_min"]
+    hidden.contains(dest)
+}
+
+/// `show_parameter_info`.
+pub fn log_parameters(log: Log, command: str, args: Namespace, config: Config)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    log.info("Command")
+    log.info(command)
+    log.info("Parameters")
+    log.info("input_bam(s): ${config.bam} (${config.exp_type})")
+    for i in 0..args.dests.len() {
+        if !is_hidden_parameter(args.dests[i]) {
+            log.info("${args.dests[i]}: ${python_str(args.values[i])}")
+        }
+    }
+}
+
+// Evaluate f over 0..n in order, `BORDER` items per task.
+priv fn chunk_count(n: u64) -> u64 { (n + BORDER - 1) / BORDER }
+
+priv fn contig_elements(contig: Contig, config: Config, minus: bool) -> Vec<Span> {
+    let trigger = std.num.max(config.ce_trigger, 0).to_u64()
+    let join = config.join_distance.to_u64()
+    let track = if minus { contig.minus } else { contig.plus }
+    define_elements(track, contig.length, config.donor, trigger, join)
+}
+
+priv fn stats_for(track: Track, spans: [Span], config: Config) -> Vec<ElementStats> needs { std.tasks.Tasks } {
+    let poisson = config.window.poisson_model
+    let small = config.filter.small_peak_threshold
+    let chunks = std.tasks.for_n_bounded(chunk_count(spans.len()), config.threads.to_u64()) { c => {
+        let out: Vec<ElementStats> = []
+        for i in c * BORDER..std.num.min((c + 1) * BORDER, spans.len()) {
+            out.push(element_stats(track, spans[i], i + 1, poisson, small))
+        }
+        out
+    } }
+    let all: Vec<ElementStats> = Vec.with_capacity(spans.len())
+    for chunk in chunks {
+        for s in chunk { all.push(ElementStats { element: s.element, fitted: s.fitted }) }
+    }
+    all
+}
+
+priv fn verdicts_for(track: Track, length: u64, elements: [Element], rule: WindowRule, threads: u64)
+    -> Map<u64, bool> needs { std.tasks.Tasks } {
+    let jobs = plan_ler(elements, length, rule)
+    let results = std.tasks.for_n_bounded(chunk_count(jobs.len()), threads) { c => {
+        let out: Vec<LerVerdict> = []
+        for i in c * BORDER..std.num.min((c + 1) * BORDER, jobs.len()) {
+            judge_ler(track, length, elements, jobs[i], rule, mut out)
+        }
+        out
+    } }
+    let verdicts: Map<u64, bool> = Map.new()
+    for chunk in results {
+        for v in chunk { verdicts.insert(v.key, v.real) }
+    }
+    verdicts
+}
+
+priv fn pvalues_for(track: Track, length: u64, elements: [Element], rule: WindowRule, verdicts: Map<u64, bool>,
+    threads: u64) -> Vec<f64> needs { std.tasks.Tasks } {
+    let results = std.tasks.for_n_bounded(chunk_count(elements.len()), threads) { c => {
+        let out: Vec<f64> = []
+        for i in c * BORDER..std.num.min((c + 1) * BORDER, elements.len()) {
+            out.push(element_pvalue(track, length, elements, i, rule, verdicts))
+        }
+        out
+    } }
+    let all: Vec<f64> = Vec.with_capacity(elements.len())
+    for chunk in results {
+        for p in chunk { all.push(p) }
+    }
+    all
+}
+
+priv struct StrandResult {
+    table: Vec<Peak>
+    significant: u64
+    mmp: Option<f64> = .None
+    tpt: Option<f64> = .None
+}
+
+priv fn larger(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+    let .Some(x) = a else { return b }
+    let .Some(y) = b else { return a }
+    .Some(if y > x { y } else { x })
+}
+
+// check_window_chromosome for one contig strand; rows keep their header index.
+priv fn test_contig(log: Log, contig: Contig, index: u64, spans: [Span], minus: bool, config: Config,
+    mut result: StrandResult) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    let track = if minus { contig.minus } else { contig.plus }
+    let stats = stats_for(track, spans, config)
+    let elements: Vec<Element> = Vec.with_capacity(stats.len())
+    let fitted: Vec<f64> = []
+    for s in stats {
+        elements.push(s.element)
+        if s.fitted is .Some(mu) { fitted.push(mu) }
+    }
+    let limits = thresholds(fitted.view_of(), contig.name, config.min_mu_percent, config.disable_qc,
+        config.window.enhanced, config.eler_lower_bound)
+    for message in limits.messages { log.info(message) }
+    result.mmp = larger(result.mmp, limits.override_quantile)
+    let rule = WindowRule {
+        poisson_model: config.window.poisson_model, peak_iqr: config.window.peak_iqr,
+        disable_ler: config.window.disable_ler, enhanced: limits.enhanced,
+        fdr_target: config.window.fdr_target, background_floor: limits.background_floor,
+        dense_threshold: limits.dense_threshold,
+    }
+    let threads = config.threads.to_u64()
+    let verdicts = verdicts_for(track, contig.length, elements.view_of(), rule, threads)
+    let pvalues = pvalues_for(track, contig.length, elements.view_of(), rule, verdicts, threads)
+    for i in 0..elements.len() {
+        if elements[i].reads > 0 {
+            result.table.push(Peak { contig: index, element: elements[i], pval: pvalues[i] })
+        }
+    }
+}
+
+// peaks_single_strand. `order` lists header indices in output (name) order.
+priv fn call_strand(log: Log, contigs: [Contig], order: [u64], spans: [Vec<Span>], minus: bool, config: Config)
+    -> StrandResult needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } fails { PintsFailure } {
+    let result = StrandResult { table: [], significant: 0 }
+    let tested: u64 = 0
+    for c in 0..contigs.len() {
+        if spans[c].is_empty() { continue }
+        tested += 1
+        test_contig(log, contigs[c], c, spans[c].view_of(), minus, config, mut result)
+    }
+    if tested == 0 { fail PintsFailure { message: "No signal found across all chromosomes!" } }
+
+    // Sort by contig name, keeping each contig's elements in position order.
+    let ranked: Vec<Peak> = Vec.with_capacity(result.table.len())
+    for rank in 0..order.len() {
+        for row in result.table {
+            if row.contig == order[rank] { ranked.push(Peak { contig: rank, element: row.element, pval: row.pval }) }
+        }
+    }
+    let stratified = stratified_filtering(move ranked, config.filter)
+    let Stratified { rows, messages, tpt_suggestion } = move stratified
+    for message in messages { log.info(message) }
+    result.tpt = tpt_suggestion
+    for row in rows {
+        if (row.element.end - row.element.start).to_i64() < config.pair.window_size_threshold &&
+            pandas_round_trip(row.padj) < config.filter.fdr_target {
+            result.significant += 1
+        }
+    }
+    result.table = move rows
+    result
+}
+
+priv fn write_peaks(path: str, data: std.bytes.Bytes) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .Truncate)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, data.view_of())?
+}
+
+priv fn two_decimals(x: f64) -> str { std.text.fmt_f64_fixed_ties_even(x, 2) }
+
+priv fn on_the_fly_qc(log: Log, plus: StrandResult, minus: StrandResult, config: Config)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { PintsFailure } {
+    let current = config.min_mu_percent
+    if larger(plus.mmp, minus.mmp) is .Some(suggestion) && suggestion > current {
+        log.info("To reduce false positives, PINTS overrided your current --min-mu-percent value. To dismiss this message, please consider increasing the value of --min-mu-percent (current: ${two_decimals(current)}) to ${two_decimals(suggestion)}.")
+    }
+    let warnings: Vec<str> = []
+    let top = config.filter.top_peak_threshold
+    if larger(plus.tpt, minus.tpt) is .Some(suggestion) && suggestion > top {
+        let advice = if suggestion < 1.0 {
+            "increasing the value of --top-peak-threshold (current: ${two_decimals(top)}) to ${two_decimals(suggestion)} or "
+        } else {
+            ""
+        }
+        warnings.push("The proportion of significant short peaks is relatively high, which usually indicates the cap-selection process didn't work well as expected. To reduce false positives, please consider ${advice}using --disable-small to remove all significant short peaks.")
+    }
+    if plus.significant + minus.significant > 150000 {
+        warnings.push("The number of significant calls is higher than what we usually observe in TSS assays, please consider using a smaller FDR cutoff (--fdr-target)")
+    }
+    if warnings.is_empty() { return }
+    if config.strict_qc {
+        fail PintsFailure { message: "Uncaught exception\nRuntimeError: ${std.text.join(warnings, "\n")}" }
+    }
+    for message in warnings { log.warning(message) }
+}
+
+/// The body of `peak_calling` after the parameters are logged.
+pub fn call_peaks(log: Log, config: Config)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
+    fails { PintsFailure, InputError, std.sys.IoError } {
+    let threads = config.threads.to_u64()
+    if !std.sys.Fs.exists(config.bam)? { fail PintsFailure { message: "Cannot find input bam file ${config.bam}" } }
+    log.info("Loading ${config.bam}...")
+    let contigs = load_coverage(config.bam, config.rule, config.mapq, config.contig_prefix,
+        config.filters.view_of(), threads)?
+    log.info("${config.bam} loaded.")
+
+    // unified_element_definition for every contig and strand.
+    let spans = std.tasks.for_n_bounded(2 * contigs.len(), threads) { t =>
+        contig_elements(contigs[t / 2], config, t % 2 == 1)
+    }
+    let plus_spans: Vec<Vec<Span>> = []
+    let minus_spans: Vec<Vec<Span>> = []
+    for t in 0..spans.len() {
+        let copy: Vec<Span> = []
+        for s in spans[t] { copy.push(s) }
+        if t % 2 == 0 { plus_spans.push(move copy) } else { minus_spans.push(move copy) }
+    }
+
+    let order: Vec<u64> = [c for c in 0..contigs.len()]
+    order.sort_by() { a, b => contigs[a].name.cmp(contigs[b].name) }
+    let names: Vec<str> = [contigs[order[r]].name.clone() for r in 0..order.len()]
+
+    log.info("Working on sample 1")
+    let plus = call_strand(log, contigs.view_of(), order.view_of(), plus_spans.view_of(), false, config)?
+    let minus = call_strand(log, contigs.view_of(), order.view_of(), minus_spans.view_of(), true, config)?
+
+    log.info("Pairing peaks")
+    let files = pair_peaks(plus.table.view_of(), minus.table.view_of(), names.view_of(), config.pair)
+    let base = "${path_join(config.save_to, config.prefix)}_1"
+    if files.bidirectional is .Some(data) { write_peaks("${base}_bidirectional_peaks.bed", data)? }
+    if files.divergent is .Some(data) { write_peaks("${base}_divergent_peaks.bed", data)? }
+    write_peaks("${base}_unidirectional_peaks.bed", files.unidirectional)?
+    log.info("Pairing finished on sample 1")
+
+    if !config.disable_qc { on_the_fly_qc(log, plus, minus, config)? }
+
+    log.info("Finished on sample 1")
+    log.info("Divergent peaks were saved to ${base}_divergent_peaks.bed")
+    log.info("Bidirectional peaks were saved to ${base}_bidirectional_peaks.bed")
+    log.info("Significant peaks which failed to pair were saved to ${base}_unidirectional_peaks.bed")
+}

@@ -1,0 +1,298 @@
+namespace bloodpints
+
+// pints/stats_engine.py: IQR.atom_ler, bgIQR and pkIQR
+// remove_peaks_in_local_env, and calling_engine.check_window.
+
+/// One candidate element with the statistics PINTS keeps in its subpeak bed.
+/// `mu` and `pi` carry the "%f" rounding of that file.
+@derive(Copy)
+pub struct Element {
+    /// 1-based rank among the contig strand's elements: the BED name suffix.
+    pub id: u64
+    pub start: u64
+    pub end: u64
+    pub mu: f64
+    pub pi: f64
+    pub reads: u64
+    pub non_zeros: u64
+    pub summit: u64
+    pub summit_value: u64
+}
+
+/// Settings shared by every window of one chromosome strand.
+@derive(Copy)
+pub struct WindowRule {
+    pub poisson_model: bool
+    pub peak_iqr: bool
+    pub disable_ler: bool
+    pub enhanced: bool
+    pub fdr_target: f64
+    // mu_bkg_minimum and top_peak_mu in check_window.
+    pub background_floor: f64
+    pub dense_threshold: f64
+}
+
+// A sub-peak of one side of the local environment: its position inside that
+// side, its clipped contig coordinates and its density.
+@derive(Copy)
+priv struct Hit { rel: Span, abs: Span, density: f64 }
+
+priv const FLANKS: [u64; 3] = [5000, 2500, 500]
+
+// tabix fetch over the sorted, disjoint elements, keeping dense ones.
+priv fn local_hits(elements: [Element], start: u64, end: u64, mut out: Vec<Hit>) {
+    if start >= end { return }
+    let lo: u64 = 0
+    let hi = elements.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if elements[mid].end <= start { lo = mid + 1 } else { hi = mid }
+    }
+    while lo < elements.len() && elements[lo].start < end {
+        let element = elements[lo]
+        lo += 1
+        // peak_in_bg_threshold is 1 reads per base.
+        if element.mu >= 1.0 {
+            let a = std.num.max(element.start, start)
+            let b = std.num.min(element.end, end)
+            out.push(Hit { rel: Span { start: a - start, end: b - start }, abs: Span { start: a, end: b },
+                density: element.mu })
+        }
+    }
+}
+
+priv fn range_signal(track: Track, start: u64, end: u64) -> Signal {
+    let s = Signal {}
+    append_range(mut s, track, start, end)
+    s
+}
+
+priv fn joined(a: Signal, b: Signal) -> Signal {
+    let s = Signal {}
+    append_signal(mut s, a)
+    append_signal(mut s, b)
+    s
+}
+
+// Resolve a Python slice bound against a length.
+priv fn slice_bound(i: i64, length: u64) -> u64 {
+    if i < 0 {
+        let from_end = i + length.to_i64()
+        return if from_end < 0 { 0 } else { from_end.to_u64() }
+    }
+    std.num.min(i.to_u64(), length)
+}
+
+// The two sides of one flank of an element.
+@derive(Copy)
+priv struct Sides { left: Span, right: Span }
+
+priv fn flank_sides(element: Element, length: u64, k: u64) -> Sides {
+    let flank = FLANKS[k]
+    Sides {
+        left: Span { start: element.start.saturating_sub(flank), end: element.start.saturating_sub(1) },
+        right: Span {
+            start: std.num.min(element.end + 1, length),
+            end: std.num.min(element.end + flank, length),
+        },
+    }
+}
+
+// The p-value test both strategies use when there are few candidates: compare
+// the sub-peak against 2.5 kb on each side of it.
+priv fn few_candidate_masked(track: Track, length: u64, span: Span, sides: Sides, rule: WindowRule) -> bool {
+    let b = span.start.to_i64()
+    let s = span.end.to_i64()
+    let background = Signal {}
+    // coverage[b - 2500:b]; a negative start counts from the contig end.
+    append_range(mut background, track, slice_bound(b - 2500, length), span.start)
+    append_range(mut background, track, span.end, std.num.min(span.end + 2500, length))
+    let base: i64 = 0
+    let mask = false
+    if sides.right.start.to_i64() < b {
+        base = b - 2500
+        mask = true
+    } else if s < sides.left.end.to_i64() {
+        base = s - 2500
+        mask = true
+    }
+    if mask {
+        let from = slice_bound(sides.left.end.to_i64() - base, background.length)
+        let to = slice_bound(sides.right.start.to_i64() - base, background.length)
+        if from < to { background = without_ranges(background, [Span { start: from, end: to }]) }
+    }
+    let peak = fit_signal(range_signal(track, span.start, span.end), rule.poisson_model)
+    let around = fit_signal(background, rule.poisson_model)
+    let p = poisson_sf(peak.mu, around.mu)
+    p < rule.fdr_target || (rule.enhanced && peak.mu > rule.dense_threshold)
+}
+
+priv fn cache_key(span: Span) -> u64 { (span.start << 32) | span.end }
+
+// check_window returns early for these, before touching the LER cache.
+priv fn is_testable(element: Element) -> bool { element.end - element.start >= 5 && element.reads > 0 }
+
+/// One bgIQR call that has to judge sub-peaks no earlier call has seen.
+pub struct LerJob {
+    priv element: u64
+    priv flank: u64
+    priv left: Vec<Span>
+    priv left_density: Vec<f64>
+    priv right: Vec<Span>
+    priv right_density: Vec<f64>
+}
+
+/// bgIQR caches its verdict per sub-peak, so which call judges which sub-peak
+/// follows from the geometry alone. Listing those calls first lets them run in
+/// any order.
+pub fn plan_ler(elements: [Element], length: u64, rule: WindowRule) -> Vec<LerJob> {
+    let jobs: Vec<LerJob> = []
+    if rule.disable_ler || rule.peak_iqr { return jobs }
+    let seen: Map<u64, bool> = Map.new()
+    let hits: Vec<Hit> = []
+    for i in 0..elements.len() {
+        let element = elements[i]
+        if !is_testable(element) { continue }
+        for k in 0..3u64 {
+            let sides = flank_sides(element, length, k)
+            let job = LerJob { element: i, flank: k, left: [], left_density: [], right: [], right_density: [] }
+            hits.clear()
+            local_hits(elements, sides.left.start, sides.left.end, mut hits)
+            for h in hits {
+                let key = cache_key(h.abs)
+                if !seen.contains(key) {
+                    job.left.push(h.abs)
+                    job.left_density.push(h.density)
+                }
+            }
+            hits.clear()
+            local_hits(elements, sides.right.start, sides.right.end, mut hits)
+            for h in hits {
+                let key = cache_key(h.abs)
+                if !seen.contains(key) {
+                    job.right.push(h.abs)
+                    job.right_density.push(h.density)
+                }
+            }
+            if job.left.is_empty() && job.right.is_empty() { continue }
+            for span in job.left { seen.insert(cache_key(span), true) }
+            for span in job.right { seen.insert(cache_key(span), true) }
+            jobs.push(move job)
+        }
+    }
+    jobs
+}
+
+/// Verdicts for one job's sub-peaks, left side first: (key, is a real peak).
+pub struct LerVerdict { pub key: u64, pub real: bool }
+
+/// The candidate branch of bgIQR.remove_peaks_in_local_env.
+pub fn judge_ler(track: Track, length: u64, elements: [Element], job: LerJob, rule: WindowRule,
+    mut out: Vec<LerVerdict>) {
+    let sides = flank_sides(elements[job.element], length, job.flank)
+    let candidates = job.left.len() + job.right.len()
+    if candidates <= 3 {
+        for span in job.left {
+            out.push(LerVerdict { key: cache_key(span), real: few_candidate_masked(track, length, span, sides, rule) })
+        }
+        for span in job.right {
+            out.push(LerVerdict { key: cache_key(span), real: few_candidate_masked(track, length, span, sides, rule) })
+        }
+        return
+    }
+    let env_left = range_signal(track, sides.left.start, sides.left.end)
+    let env_right = range_signal(track, sides.right.start, sides.right.end)
+    let rates: Vec<f64> = Vec.with_capacity(candidates)
+    for span in job.left {
+        let rel = Span { start: span.start - sides.left.start, end: span.end - sides.left.start }
+        let background = without_ranges(env_left, [rel])
+        append_signal(mut background, env_right)
+        rates.push(fit_signal(background, rule.poisson_model).mu)
+    }
+    for span in job.right {
+        let rel = Span { start: span.start - sides.right.start, end: span.end - sides.right.start }
+        let background = without_ranges(env_right, [rel])
+        append_signal(mut background, env_left)
+        rates.push(fit_signal(background, rule.poisson_model).mu)
+    }
+    let q1 = np_quantile(rates.view_of(), 0.25)
+    let q3 = np_quantile(rates.view_of(), 0.75)
+    let lower = q1 - 1.0 * (q3 - q1)
+    for k in 0..candidates {
+        let left_side = k < job.left.len()
+        let span = if left_side { job.left[k] } else { job.right[k - job.left.len()] }
+        let density = if left_side { job.left_density[k] } else { job.right_density[k - job.left.len()] }
+        let real = rates[k] < lower || (rule.enhanced && density > rule.dense_threshold)
+        out.push(LerVerdict { key: cache_key(span), real })
+    }
+}
+
+// The local environment on both sides, minus sub-peaks judged to be real.
+priv fn local_background(track: Track, length: u64, elements: [Element], sides: Sides, rule: WindowRule,
+    verdicts: Map<u64, bool>) -> Signal {
+    let background = range_signal(track, sides.left.start, sides.left.end)
+    let env_right = range_signal(track, sides.right.start, sides.right.end)
+    let offset = background.length
+    append_signal(mut background, env_right)
+    if rule.disable_ler { return background }
+    let left_hits: Vec<Hit> = []
+    let right_hits: Vec<Hit> = []
+    local_hits(elements, sides.left.start, sides.left.end, mut left_hits)
+    local_hits(elements, sides.right.start, sides.right.end, mut right_hits)
+
+    // Regions of the concatenated environment that get masked, in order.
+    let cuts: Vec<Span> = []
+    if rule.peak_iqr {
+        let densities: Vec<f64> = []
+        for h in left_hits { densities.push(h.density) }
+        for h in right_hits { densities.push(h.density) }
+        if densities.len() >= 3 {
+            let q1 = np_quantile(densities.view_of(), 0.25)
+            let q3 = np_quantile(densities.view_of(), 0.75)
+            let upper = q3 + 1.0 * (q3 - q1)
+            if upper > rule.dense_threshold { upper = rule.dense_threshold }
+            for h in left_hits {
+                if h.density >= upper { cuts.push(h.rel) }
+            }
+            for h in right_hits {
+                if h.density >= upper { cuts.push(Span { start: h.rel.start + offset, end: h.rel.end + offset }) }
+            }
+        } else {
+            for h in left_hits {
+                if few_candidate_masked(track, length, h.abs, sides, rule) { cuts.push(h.rel) }
+            }
+            for h in right_hits {
+                if few_candidate_masked(track, length, h.abs, sides, rule) {
+                    cuts.push(Span { start: h.rel.start + offset, end: h.rel.end + offset })
+                }
+            }
+        }
+    } else {
+        for h in left_hits {
+            if verdicts.lookup(cache_key(h.abs)) ?? false { cuts.push(h.rel) }
+        }
+        for h in right_hits {
+            if verdicts.lookup(cache_key(h.abs)) ?? false {
+                cuts.push(Span { start: h.rel.start + offset, end: h.rel.end + offset })
+            }
+        }
+    }
+    if cuts.is_empty() { return background }
+    without_ranges(background, cuts.view_of())
+}
+
+/// `check_window`: the p-value of one element against its local environment.
+pub fn element_pvalue(track: Track, length: u64, elements: [Element], index: u64, rule: WindowRule,
+    verdicts: Map<u64, bool>) -> f64 {
+    let element = elements[index]
+    if !is_testable(element) { return 1.0 }
+    let rates = [0.0f64; 3]
+    for k in 0..3u64 {
+        let sides = flank_sides(element, length, k)
+        let background = local_background(track, length, elements, sides, rule, verdicts)
+        rates[k] = fit_signal(background, rule.poisson_model).mu
+    }
+    let rate = np_mean(rates[..])
+    if rate < rule.background_floor { rate = rule.background_floor }
+    poisson_sf(element.mu, rate)
+}

@@ -1,0 +1,184 @@
+namespace bloodpints
+
+// glibc's log10, log1p and expm1 (Sun fdlibm algorithms with glibc's split
+// polynomial evaluation), transcribed from the oracle container's libm.so.6.
+// Operation order is significant; do not reassociate.
+
+priv fn fd_high(x: f64) -> u64 { x.to_bits() >> 32 }
+
+priv fn fd_with_high(x: f64, high: u64) -> f64 {
+    f64.from_bits((x.to_bits() & 0xffffffff) | (high << 32))
+}
+
+/// glibc `log10`, for positive finite x.
+pub fn glibc_log10(x: f64) -> f64 {
+    let ix = x.to_bits().cast_signed()
+    let k: i64 = -1023
+    if ix < 0x0010000000000000 {
+        if (ix & 0x7fffffffffffffff) == 0 { return std.f64.NEG_INFINITY }
+        if ix < 0 { return std.f64.NAN }
+        k = -1077
+        ix = (x * f64.from_bits(0x4350000000000000)).to_bits().cast_signed()
+    }
+    if ix >= 0x7ff0000000000000 { return x + x }
+    k += ix >> 52
+    let sign: i64 = if k < 0 { 1 } else { 0 }
+    let hx = (ix.cast_unsigned() & 0x000fffffffffffff) | ((1023 - sign).cast_unsigned() << 52)
+    let y = (k + sign).to_f64()
+    let z = y * 3.69423907715893283706e-13f64 + 4.34294481903251816668e-01f64 * glibc_log(f64.from_bits(hx))
+    z + y * 3.01029995663611771306e-01f64
+}
+
+/// glibc `log1p`.
+pub fn glibc_log1p(x: f64) -> f64 {
+    let ln2_hi = 6.93147180369123816490e-01f64
+    let ln2_lo = 1.90821492927058770002e-10f64
+    let hx = fd_high(x)
+    let ax = hx & 0x7fffffff
+    let negative = (hx & 0x80000000) != 0
+    let k: i64 = 1
+    let f = 0.0f64
+    let c = 0.0f64
+    let hu: u64 = 1
+    if negative || hx < 0x3fda827a {
+        if ax >= 0x3ff00000 {
+            if x == -1.0 { return std.f64.NEG_INFINITY }
+            return std.f64.NAN
+        }
+        if ax < 0x3e200000 {
+            if ax < 0x3c900000 { return x }
+            return x - x * x * 0.5
+        }
+        // -0.2929 < x < 0.41422
+        if !negative || hx <= 0xbfd2bec3 {
+            k = 0
+            f = x
+        }
+    } else if hx >= 0x7ff00000 {
+        return x + x
+    }
+    if k != 0 {
+        let u = x
+        if negative || hx < 0x43400000 {
+            u = 1.0 + x
+            hu = fd_high(u)
+            k = (hu >> 20).to_i64() - 1023
+            c = if k > 0 { 1.0 - (u - x) } else { x - (u - 1.0) }
+            c = c / u
+        } else {
+            hu = fd_high(u)
+            k = (hu >> 20).to_i64() - 1023
+        }
+        hu = hu & 0x000fffff
+        if hu < 0x6a09e {
+            u = fd_with_high(u, hu | 0x3ff00000)
+        } else {
+            k += 1
+            u = fd_with_high(u, hu | 0x3fe00000)
+            hu = (0x00100000 - hu) >> 2
+        }
+        f = u - 1.0
+    }
+    let hfsq = 0.5 * f * f
+    let kf = k.to_f64()
+    if hu == 0 {
+        if f == 0.0 {
+            if k == 0 { return 0.0 }
+            c += kf * ln2_lo
+            return kf * ln2_hi + c
+        }
+        let r = hfsq * (1.0 - 0.66666666666666666f64 * f)
+        if k == 0 { return f - r }
+        return kf * ln2_hi - (r - (kf * ln2_lo + c) - f)
+    }
+    let s = f / (2.0 + f)
+    let z = s * s
+    let z2 = z * z
+    let z4 = z2 * z2
+    let z6 = z2 * z4
+    let r1 = z * 6.666666666666735130e-01f64
+    let r2 = 3.999999999940941908e-01f64 + z * 2.857142874366239149e-01f64
+    let r3 = 2.222219843214978396e-01f64 + z * 1.818357216161805012e-01f64
+    let r4 = 1.531383769920937332e-01f64 + z * 1.479819860511658591e-01f64
+    let r = r1 + z2 * r2 + z4 * r3 + z6 * r4
+    if k == 0 { return f - (hfsq - s * (hfsq + r)) }
+    kf * ln2_hi - (hfsq - (s * (hfsq + r) + (kf * ln2_lo + c)) - f)
+}
+
+/// glibc `expm1`.
+pub fn glibc_expm1(x: f64) -> f64 {
+    let ln2_hi = 6.93147180369123816490e-01f64
+    let ln2_lo = 1.90821492927058770002e-10f64
+    let high = fd_high(x)
+    let negative = (high & 0x80000000) != 0
+    let hx = high & 0x7fffffff
+    let k: i64 = 0
+    let c = 0.0f64
+    if hx >= 0x4043687a {
+        if hx >= 0x40862e42 {
+            if x.is_nan() { return x + x }
+            if hx >= 0x7ff00000 { return if negative { -1.0 } else { x } }
+            if x > 7.09782712893383973877e+02f64 { return std.f64.INFINITY }
+        }
+        if negative { return -1.0 }
+    }
+    let value = x
+    if hx > 0x3fd62e42 {
+        let hi = 0.0f64
+        let lo = 0.0f64
+        if hx < 0x3ff0a2b2 {
+            if !negative {
+                hi = value - ln2_hi
+                lo = ln2_lo
+                k = 1
+            } else {
+                hi = value + ln2_hi
+                lo = -ln2_lo
+                k = -1
+            }
+        } else {
+            let scaled = 1.44269504088896338700e+00f64 * value + if negative { -0.5 } else { 0.5 }
+            k = scaled.to_i64()
+            let t = k.to_f64()
+            hi = value - t * ln2_hi
+            lo = t * ln2_lo
+        }
+        value = hi - lo
+        c = hi - value - lo
+    } else if hx < 0x3c900000 {
+        return value
+    }
+    let hfx = 0.5 * value
+    let hxs = value * hfx
+    let h2 = hxs * hxs
+    let h4 = h2 * h2
+    let r1 = 1.0 + hxs * -3.33333333333331316428e-02f64
+    let r2 = 1.58730158725481460165e-03f64 + hxs * -7.93650757867487942473e-05f64
+    let r3 = 4.00821782732936239552e-06f64 + hxs * -2.01099218183624371326e-07f64
+    let poly = r1 + h2 * r2 + h4 * r3
+    let t = 3.0 - poly * hfx
+    let e = hxs * ((poly - t) / (6.0 - value * t))
+    if k == 0 { return value - (value * e - hxs) }
+    e = value * (e - c) - c
+    e -= hxs
+    if k == -1 { return 0.5 * (value - e) - 0.5 }
+    if k == 1 {
+        if value < -0.25 { return -2.0 * (e - (value + 0.5)) }
+        return 1.0 + 2.0 * (value - e)
+    }
+    let shift = k.cast_unsigned() << 20
+    if k <= -2 || k > 56 {
+        let y = 1.0 - (e - value)
+        return fd_with_high(y, fd_high(y).wrapping_add(shift) & 0xffffffff) - 1.0
+    }
+    let y = 0.0f64
+    if k < 20 {
+        let t1 = f64.from_bits((0x3ff00000u64 - (0x200000u64 >> k.cast_unsigned())) << 32)
+        y = t1 - (e - value)
+    } else {
+        let t1 = f64.from_bits(((0x3ff - k).cast_unsigned()) << 52)
+        y = value - (e + t1)
+        y += 1.0
+    }
+    fd_with_high(y, fd_high(y).wrapping_add(shift) & 0xffffffff)
+}

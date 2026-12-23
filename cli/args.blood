@@ -1,0 +1,315 @@
+namespace bloodpints
+
+// scripts/pints_caller: the argparse surface, including prefix abbreviation,
+// `--opt=value`, nargs="*" lists and argparse's exit-2 errors.
+
+/// A parsed option value, printed the way Python's "%s" prints it.
+pub enum Value {
+    Unset,
+    Text { value: str },
+    Number { value: i64 },
+    Real { value: f64 },
+    Flag { value: bool },
+    Words { value: Vec<str> },
+}
+
+@derive(Copy)
+priv enum Kind { Text, Number, Real, SetTrue, SetFalse, Words, Version, Help }
+
+priv struct Spec {
+    dest: str
+    names: Vec<str>
+    kind: Kind
+    choices: Vec<str>
+}
+
+/// The parsed command line. `dests` keeps argparse's namespace order.
+pub struct Namespace {
+    pub dests: Vec<str>
+    pub values: Vec<Value>
+}
+
+/// A command line argparse rejects (exit 2).
+@derive(Show)
+pub struct UsageError { pub message: str }
+
+/// `-h` or `-v` was given.
+pub enum Parsed { Run { args: Namespace }, Help, Version }
+
+priv fn spec(mut specs: Vec<Spec>, mut out: Namespace, names: Vec<str>, dest: str, kind: Kind, move value: Value) {
+    out.dests.push(dest.clone())
+    out.values.push(move value)
+    specs.push(Spec { dest: dest.clone(), names: [n.clone() for n in names], kind, choices: [] })
+}
+
+priv fn text(value: str) -> Value { .Text { value: value.clone() } }
+
+priv fn exp_types() -> Vec<str> {
+    ["CoPRO", "GROcap", "PROcap", "CAGE", "NETCAGE", "RAMPAGE", "csRNAseq", "STRIPEseq", "PROseq", "GROseq",
+        "R_5", "R_3", "R1_5", "R1_3", "R2_5", "R2_3"]
+}
+
+// In add_argument order, which is the order the log prints parameters.
+priv fn declare(mut specs: Vec<Spec>, mut out: Namespace) {
+    spec(mut specs, mut out, ["--bam-file"], "bam_file", .Words, .Unset)
+    spec(mut specs, mut out, ["--save-to"], "save_to", .Text, text("."))
+    spec(mut specs, mut out, ["--file-prefix"], "file_prefix", .Text, .Unset)
+    spec(mut specs, mut out, ["--bw-pl"], "bw_pl", .Words, .Unset)
+    spec(mut specs, mut out, ["--bw-mn"], "bw_mn", .Words, .Unset)
+    spec(mut specs, mut out, ["--ct-bw-pl"], "ct_bw_pl", .Words, .Unset)
+    spec(mut specs, mut out, ["--ct-bw-mn"], "ct_bw_mn", .Words, .Unset)
+    spec(mut specs, mut out, ["--ct-bam"], "ct_bam", .Words, .Unset)
+    spec(mut specs, mut out, ["--exp-type"], "bam_parser", .Text, text("CoPRO"))
+    specs[specs.len() - 1].choices = exp_types()
+    spec(mut specs, mut out, ["--reverse-complement"], "seq_rc", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["-f", "--filters"], "filters", .Words, .Words { value: [] })
+    spec(mut specs, mut out, ["--adjust-method"], "adjust_method", .Text, text("fdr_bh"))
+    specs[specs.len() - 1].choices = ["fdr_bh", "bonferroni", "fdr_tsbh", "fdr_tsbky"]
+    spec(mut specs, mut out, ["--fdr-target"], "fdr_target", .Real, .Real { value: 0.1 })
+    spec(mut specs, mut out, ["--close-threshold"], "close_threshold", .Number, .Number { value: 300 })
+    spec(mut specs, mut out, ["--stringent-pairs-only"], "stringent_pairs_only", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["--min-length-opposite-peaks", "--min-lengths-opposite-peaks"],
+        "min_len_opposite_peaks", .Number, .Number { value: 0 })
+    spec(mut specs, mut out, ["--mapq-threshold"], "mapq_threshold", .Number, .Number { value: 30 })
+    spec(mut specs, mut out, ["--small-peak-threshold"], "small_peak_threshold", .Number, .Number { value: 5 })
+    spec(mut specs, mut out, ["--max-window-size"], "window_size_threshold", .Number, .Number { value: 2000 })
+    spec(mut specs, mut out, ["--remove-sticks"], "keep_sticks", .SetFalse, .Flag { value: true })
+    spec(mut specs, mut out, ["--annotation-gtf"], "annotation_gtf", .Text, .Unset)
+    spec(mut specs, mut out, ["--tss-extension"], "tss_extension", .Number, .Number { value: 200 })
+    spec(mut specs, mut out, ["--focused-chrom"], "focused_chrom", .Text, text("chr1"))
+    spec(mut specs, mut out, ["--alpha", "--donor-tolerance"], "donor_tolerance", .Real, .Real { value: 0.3 })
+    spec(mut specs, mut out, ["--ce-trigger"], "ce_trigger", .Number, .Number { value: 3 })
+    spec(mut specs, mut out, ["--top-peak-threshold"], "top_peak_threshold", .Real, .Real { value: 0.75 })
+    spec(mut specs, mut out, ["--min-mu-percent"], "min_mu_percent", .Real, .Real { value: 0.1 })
+    spec(mut specs, mut out, ["--peak-distance"], "peak_distance", .Number, .Number { value: 1 })
+    spec(mut specs, mut out, ["--peak-width"], "peak_width", .Number, .Unset)
+    spec(mut specs, mut out, ["--div-size-min"], "div_size_min", .Number, .Number { value: 0 })
+    spec(mut specs, mut out, ["--summit-dist-min"], "summit_dist_min", .Number, .Number { value: 0 })
+    spec(mut specs, mut out, ["--model"], "model", .Text, text("ZIP"))
+    specs[specs.len() - 1].choices = ["ZIP", "Poisson"]
+    spec(mut specs, mut out, ["--IQR-strategy"], "iqr_strategy", .Text, text("bgIQR"))
+    specs[specs.len() - 1].choices = ["bgIQR", "pkIQR"]
+    spec(mut specs, mut out, ["--disable-ler"], "disable_ler", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["--disable-eler"], "enable_eler", .SetFalse, .Flag { value: true })
+    spec(mut specs, mut out, ["--eler-lower-bound"], "eler_lower_bound", .Real, .Real { value: 1.0 })
+    spec(mut specs, mut out, ["--disable-small"], "disable_small", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["--epig-annotation"], "epig_annotation", .Text, .Unset)
+    spec(mut specs, mut out, ["--relaxed-fdr-target"], "relaxed_fdr_target", .Real, .Real { value: 0.2 })
+    spec(mut specs, mut out, ["--chromosome-start-with"], "chromosome_startswith", .Text, text("chr"))
+    spec(mut specs, mut out, ["--dont-output-chrom-size"], "output_chrom_size", .SetFalse, .Flag { value: true })
+    spec(mut specs, mut out, ["--dont-check-updates"], "check_updates", .SetFalse, .Flag { value: true })
+    spec(mut specs, mut out, ["--disable-qc"], "disable_qc", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["--strict-qc"], "strict_qc", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["--debug"], "output_diagnostics", .SetTrue, .Flag { value: false })
+    spec(mut specs, mut out, ["--dont-borrow-info-reps"], "borrow_info_reps", .SetFalse, .Flag { value: true })
+    spec(mut specs, mut out, ["--thread"], "thread_n", .Number, .Number { value: 1 })
+    specs.push(Spec { dest: "version", names: ["-v", "--version"], kind: .Version, choices: [] })
+    specs.push(Spec { dest: "help", names: ["-h", "--help"], kind: .Help, choices: [] })
+}
+
+priv fn looks_negative_number(word: str) -> bool {
+    let b: [u8] = word
+    if b.len() < 2 || b[0] != '-' { return false }
+    let dot = false
+    for c in b[1..] {
+        if c == '.' && !dot {
+            dot = true
+        } else if c < '0' || c > '9' {
+            return false
+        }
+    }
+    b[b.len() - 1] != '.'
+}
+
+priv fn is_option_word(word: str) -> bool {
+    word.len() > 1 && word.starts_with("-") && !looks_negative_number(word) && !word.contains(" ")
+}
+
+priv fn joined_names(names: Vec<str>) -> str { std.text.join(names, "/") }
+
+// Exact name first, then a unique long-option prefix.
+priv fn find_spec(specs: Vec<Spec>, name: str) -> Option<u64> fails { UsageError } {
+    for i in 0..specs.len() {
+        for n in specs[i].names {
+            if n == name { return .Some(i) }
+        }
+    }
+    if !name.starts_with("--") { return .None }
+    let found: Option<u64> = .None
+    let matches: Vec<str> = []
+    for i in 0..specs.len() {
+        for n in specs[i].names {
+            if n.starts_with(name) {
+                if found is .Some(other) && other == i { continue }
+                found = .Some(i)
+                matches.push(n.clone())
+            }
+        }
+    }
+    if matches.len() > 1 {
+        fail UsageError { message: "ambiguous option: $name could match ${std.text.join(matches, ", ")}" }
+    }
+    found
+}
+
+priv fn convert(option: Spec, word: str) -> Value fails { UsageError } {
+    let label = joined_names(option.names)
+    let value: Value = match option.kind {
+        .Number => {
+            let parsed = std.num.parse_i64(word.trim()) catch {
+                _ => fail UsageError { message: "argument $label: invalid int value: '$word'" },
+            }
+            .Number { value: parsed }
+        },
+        .Real => {
+            let parsed = std.num.parse_f64(word.trim()) catch {
+                _ => fail UsageError { message: "argument $label: invalid float value: '$word'" },
+            }
+            .Real { value: parsed }
+        },
+        _ => .Text { value: word.clone() },
+    }
+    if !option.choices.is_empty() && !option.choices.contains(word) {
+        let quoted = ["'$c'" for c in option.choices]
+        fail UsageError { message: "argument $label: invalid choice: '$word' (choose from ${std.text.join(quoted, ", ")})" }
+    }
+    value
+}
+
+/// argparse's `parse_args` for pints_caller.
+pub fn parse_args(argv: [str]) -> Parsed fails { UsageError } {
+    let specs: Vec<Spec> = []
+    let out = Namespace { dests: [], values: [] }
+    declare(mut specs, mut out)
+    let unknown: Vec<str> = []
+    let i: u64 = 0
+    while i < argv.len() {
+        let word = argv[i].clone()
+        i += 1
+        if !is_option_word(word) {
+            unknown.push(move word)
+            continue
+        }
+        let name = word.clone()
+        let attached: Option<str> = .None
+        if word.starts_with("--") {
+            let b: [u8] = word
+            for k in 0..b.len() {
+                if b[k] == '=' {
+                    name = word[..k].clone()
+                    attached = .Some(word[k + 1..].clone())
+                    break
+                }
+            }
+        } else if word.len() > 2 {
+            name = word[..2].clone()
+            attached = .Some(word[2..].clone())
+        }
+        let .Some(at) = find_spec(specs, name)? else {
+            unknown.push(move word)
+            continue
+        }
+        let label = joined_names(specs[at].names)
+        match specs[at].kind {
+            .Help => return .Help,
+            .Version => return .Version,
+            .SetTrue | .SetFalse => {
+                if attached is .Some(extra) {
+                    fail UsageError { message: "argument $label: ignored explicit argument '$extra'" }
+                }
+                let on = if specs[at].kind is .SetTrue { true } else { false }
+                out.values[at] = .Flag { value: on }
+            },
+            .Words => {
+                let words: Vec<str> = []
+                if attached is .Some(value) {
+                    words.push(value.clone())
+                } else {
+                    while i < argv.len() && !is_option_word(argv[i]) {
+                        words.push(argv[i].clone())
+                        i += 1
+                    }
+                }
+                out.values[at] = .Words { value: move words }
+            },
+            .Text | .Number | .Real => {
+                let value = ""
+                if attached is .Some(given) {
+                    value = given.clone()
+                } else if i < argv.len() && !is_option_word(argv[i]) {
+                    value = argv[i].clone()
+                    i += 1
+                } else {
+                    fail UsageError { message: "argument $label: expected one argument" }
+                }
+                out.values[at] = convert(specs[at], value)?
+            },
+        }
+    }
+    if out.text_of("file_prefix") is .None {
+        fail UsageError { message: "the following arguments are required: --file-prefix" }
+    }
+    if !unknown.is_empty() {
+        fail UsageError { message: "unrecognized arguments: ${std.text.join(unknown, " ")}" }
+    }
+    .Run { args: move out }
+}
+
+priv fn Namespace.position(n: Namespace, dest: str) -> u64 {
+    for i in 0..n.dests.len() {
+        if n.dests[i] == dest { return i }
+    }
+    n.dests.len()
+}
+
+/// The value of a string option, if it has one.
+pub fn Namespace.text_of(n: Namespace, dest: str) -> Option<str> {
+    match n.values[n.position(dest)] {
+        .Text { value } => .Some(value.clone()),
+        _ => .None,
+    }
+}
+
+pub fn Namespace.number_of(n: Namespace, dest: str) -> i64 {
+    match n.values[n.position(dest)] {
+        .Number { value } => value,
+        _ => 0,
+    }
+}
+
+pub fn Namespace.real_of(n: Namespace, dest: str) -> f64 {
+    match n.values[n.position(dest)] {
+        .Real { value } => value,
+        _ => 0.0,
+    }
+}
+
+pub fn Namespace.flag_of(n: Namespace, dest: str) -> bool {
+    match n.values[n.position(dest)] {
+        .Flag { value } => value,
+        _ => false,
+    }
+}
+
+/// A list option, if it was given (or defaults to a list).
+pub fn Namespace.words_of(n: Namespace, dest: str) -> Option<Vec<str>> {
+    match n.values[n.position(dest)] {
+        .Words { value } => .Some([w.clone() for w in value]),
+        _ => .None,
+    }
+}
+
+/// Python's `str(value)` for one namespace entry.
+pub fn python_str(value: Value) -> str {
+    match value {
+        .Unset => "None",
+        .Text { value } => value.clone(),
+        .Number { value } => "$value",
+        .Real { value } => py_repr(value),
+        .Flag { value } => if value { "True" } else { "False" },
+        .Words { value } => {
+            let quoted = ["'$w'" for w in value]
+            "[${std.text.join(quoted, ", ")}]"
+        },
+    }
+}

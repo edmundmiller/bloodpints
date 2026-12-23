@@ -1,0 +1,183 @@
+namespace bloodpints
+
+// pints/calling_engine.py: unified_element_definition, sliding_window,
+// cut_peaks, quasi_max_score_segment and merge_intervals, plus the two scipy
+// routines behind them (signal.find_peaks and signal.peak_widths).
+
+priv const WINDOW: u64 = 100
+priv const MAX_JOIN_DISTANCE: u64 = 30
+
+/// A half-open candidate element, in contig coordinates.
+@derive(Copy)
+pub struct Span { pub start: u64, pub end: u64 }
+
+// start, end (indices into the window), summed reads, reads per base.
+@derive(Copy)
+priv struct Segment { start: u64, end: u64, events: u64, density: f64 }
+
+// `merge_intervals` over spans already sorted by start.
+priv fn merge_spans(sorted: [Span], distance: u64) -> Vec<Span> {
+    let out: Vec<Span> = []
+    for t in sorted {
+        let n = out.len()
+        if n == 0 || t.start > out[n - 1].end + distance {
+            out.push(t)
+        } else if out[n - 1].end <= t.end {
+            out[n - 1].end = t.end
+        }
+    }
+    out
+}
+
+// Stable sort by start, like Python's sorted(key=t[0]).
+priv fn sort_spans(mut spans: Vec<Span>) {
+    spans.sort_by() { a, b => a.start.cmp(b.start) }
+}
+
+// Width at the base of the peak (rel_height 1), truncated as PINTS does.
+priv fn peak_base_span(x: [u64], peak: u64) -> Span {
+    let top = x[peak]
+    let left_min = top
+    let i = peak
+    loop {
+        if x[i] > top { break }
+        if x[i] < left_min { left_min = x[i] }
+        if i == 0 { break }
+        i -= 1
+    }
+    let right_min = top
+    let j = peak
+    while j < x.len() && x[j] <= top {
+        if x[j] < right_min { right_min = x[j] }
+        j += 1
+    }
+    // rel_height 1: the evaluation height is the higher of the two bases, so
+    // each side stops at the first sample at or below it.
+    let height = std.num.max(left_min, right_min)
+    let left = peak
+    while left > 0 && height < x[left] { left -= 1 }
+    let right = peak
+    while right + 1 < x.len() && height < x[right] { right += 1 }
+    let left_ip = left.to_f64()
+    if x[left] < height {
+        left_ip += (height - x[left]).to_f64() / (x[left + 1].to_f64() - x[left].to_f64())
+    }
+    let right_ip = right.to_f64()
+    if x[right] < height {
+        right_ip -= (height - x[right]).to_f64() / (x[right - 1].to_f64() - x[right].to_f64())
+    }
+    Span { start: left_ip.to_u64(), end: right_ip.to_u64() }
+}
+
+// scipy `_local_maxima_1d` midpoints of flat or sharp maxima.
+priv fn local_maxima(x: [u64]) -> Vec<u64> {
+    let peaks: Vec<u64> = []
+    if x.len() < 3 { return peaks }
+    let last = x.len() - 1
+    let i: u64 = 1
+    while i < last {
+        if x[i - 1] < x[i] {
+            let ahead = i + 1
+            while ahead < last && x[ahead] == x[i] { ahead += 1 }
+            if x[ahead] < x[i] {
+                peaks.push((i + ahead - 1) / 2)
+                i = ahead
+            }
+        }
+        i += 1
+    }
+    peaks
+}
+
+priv fn join_forward(c: [Segment], donor: f64, trigger: u64, mut out: Vec<Span>) {
+    for k in 0..c.len() {
+        let here = c[k]
+        let span = Span { start: here.start, end: here.end }
+        if k + 1 >= c.len() {
+            out.push(span)
+            continue
+        }
+        let next = c[k + 1]
+        let density = (here.events + next.events).to_f64() / (next.end - here.start).to_f64()
+        if density >= donor * here.density &&
+            !(here.end - here.start < trigger || next.start.to_i64() - here.end.to_i64() > MAX_JOIN_DISTANCE.to_i64()) {
+            out.push(Span { start: here.start, end: next.end })
+        } else {
+            out.push(span)
+        }
+    }
+}
+
+priv fn join_backward(c: [Segment], donor: f64, trigger: u64, mut out: Vec<Span>) {
+    let k = c.len()
+    while k > 0 {
+        k -= 1
+        let here = c[k]
+        let span = Span { start: here.start, end: here.end }
+        if k == 0 {
+            out.push(span)
+            continue
+        }
+        let prev = c[k - 1]
+        let density = (here.events + prev.events).to_f64() / (here.end - prev.start).to_f64()
+        if density >= donor * here.density &&
+            !(here.end - here.start < trigger || here.start.to_i64() - prev.end.to_i64() > MAX_JOIN_DISTANCE.to_i64()) {
+            out.push(Span { start: prev.start, end: here.end })
+        } else {
+            out.push(span)
+        }
+    }
+}
+
+// `cut_peaks` on the per-base coverage of one merged window.
+priv fn cut_peaks(x: [u64], donor: f64, trigger: u64, join: u64) -> Vec<Span> {
+    let maxima = local_maxima(x)
+    let bases: Vec<Span> = Vec.with_capacity(maxima.len())
+    for peak in maxima { bases.push(peak_base_span(x, peak)) }
+    sort_spans(mut bases)
+    let segments: Vec<Segment> = []
+    for m in merge_spans(bases.view_of(), join) {
+        let events: u64 = 0
+        for i in m.start..=m.end { events += x[i] }
+        let density = events.to_f64() / (m.end - m.start).to_f64()
+        segments.push(Segment { start: m.start, end: m.end, events, density })
+    }
+    let found: Vec<Span> = []
+    join_forward(segments.view_of(), donor, trigger, mut found)
+    join_backward(segments.view_of(), donor, trigger, mut found)
+    sort_spans(mut found)
+    merge_spans(found.view_of(), join)
+}
+
+/// All candidate elements of one contig strand: 100 bp windows with reads are
+/// merged when they touch, then each merged window is cut into peaks.
+pub fn define_elements(track: Track, length: u64, donor: f64, trigger: u64, join: u64) -> Vec<Span> {
+    let out: Vec<Span> = []
+    // The remainder of the contig after the last whole window is never scanned.
+    let bins = (length.to_f64() / 100.0 - 1.0 + 1.0).floor().to_u64()
+    let dense: Vec<u64> = []
+    let i: u64 = 0
+    let n = track.pos.len()
+    while i < n {
+        let first = track.pos[i].to_u64() / WINDOW
+        if first >= bins { break }
+        let last = first
+        let j = i
+        while j < n {
+            let bin = track.pos[j].to_u64() / WINDOW
+            if bin >= bins || bin > last + 1 { break }
+            last = bin
+            j += 1
+        }
+        let start = first * WINDOW
+        let end = (last + 1) * WINDOW
+        dense.clear()
+        for _ in 0..end - start { dense.push(0) }
+        for k in i..j { dense[track.pos[k].to_u64() - start] = track.count[k].to_u64() }
+        for s in cut_peaks(dense.view_of(), donor, trigger, join) {
+            out.push(Span { start: s.start + start, end: s.end + start })
+        }
+        i = j
+    }
+    out
+}

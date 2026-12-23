@@ -1,0 +1,172 @@
+namespace bloodpints
+
+// Python float text: repr/str, "%f", and the parser behind pandas.read_csv.
+
+/// `repr(float(x))`, which is also how pandas writes float columns.
+pub fn py_repr(x: f64) -> str {
+    if x.is_nan() { return "nan" }
+    if x.is_infinite() { return if x > 0.0 { "inf" } else { "-inf" } }
+    // Shortest round-trip digits from the platform, re-laid out Python's way.
+    let shown = "$x"
+    let bytes: [u8] = shown
+    let digits: Vec<u8> = []
+    let point: i64 = -1
+    let exponent: i64 = 0
+    let negative = false
+    let i: u64 = 0
+    while i < bytes.len() {
+        let c = bytes[i]
+        if c == '-' {
+            negative = true
+        } else if c == '.' {
+            point = digits.len().to_i64()
+        } else if c == 'e' || c == 'E' {
+            let sign: i64 = 1
+            i += 1
+            if bytes[i] == '-' || bytes[i] == '+' {
+                if bytes[i] == '-' { sign = -1 }
+                i += 1
+            }
+            let e: i64 = 0
+            while i < bytes.len() {
+                e = e * 10 + (bytes[i] - '0').to_i64()
+                i += 1
+            }
+            exponent = sign * e
+            break
+        } else {
+            digits.push(c)
+        }
+        i += 1
+    }
+    if point < 0 { point = digits.len().to_i64() }
+    // Normalise to d1 d2 ... with a decimal exponent for d1.
+    let lead: u64 = 0
+    while lead + 1 < digits.len() && digits[lead] == '0' { lead += 1 }
+    let end = digits.len()
+    while end > lead + 1 && digits[end - 1] == '0' { end -= 1 }
+    let body = digits.view_of()[lead..end]
+    let out = std.bytes.Bytes.new()
+    if negative { out.push_byte('-') }
+    if body.len() == 1 && body[0] == '0' {
+        out.push_str("0.0")
+        return ascii_str(out)
+    }
+    let e10 = point - 1 - lead.to_i64() + exponent
+    if e10 < -4 || e10 >= 16 {
+        out.push_byte(body[0])
+        if body.len() > 1 {
+            out.push_byte('.')
+            out.push_bytes(body[1..])
+        }
+        out.push_byte('e')
+        out.push_byte(if e10 < 0 { '-' } else { '+' })
+        let magnitude = e10.abs().to_u64()
+        if magnitude < 10 { out.push_byte('0') }
+        out.push_u64(magnitude)
+    } else if e10 < 0 {
+        out.push_str("0.")
+        for _ in 0..(-1 - e10).to_u64() { out.push_byte('0') }
+        out.push_bytes(body)
+    } else {
+        let whole = e10.to_u64() + 1
+        for k in 0..whole { out.push_byte(if k < body.len() { body[k] } else { '0' }) }
+        out.push_byte('.')
+        if body.len() > whole {
+            out.push_bytes(body[whole..])
+        } else {
+            out.push_byte('0')
+        }
+    }
+    ascii_str(out)
+}
+
+// Everything built here is ASCII.
+priv fn ascii_str(b: std.bytes.Bytes) -> str {
+    std.text.from_utf8_slice(b.view_of()) catch { std.Malformed { .. } => "" }
+}
+
+/// C / Python "%f": six decimals, exact binary value, ties to even.
+pub fn py_fixed6(x: f64) -> str {
+    if x.is_nan() { return "nan" }
+    if x.is_infinite() { return if x > 0.0 { "inf" } else { "-inf" } }
+    std.text.fmt_f64_fixed_ties_even(x, 6)
+}
+
+priv const POW10_TEXT_LIMIT: i64 = 308
+
+// The correctly rounded literal 1eN, like pandas' static table.
+priv fn pow10_literal(n: i64) -> f64 {
+    std.num.parse_f64("1e$n") catch { std.Malformed { .. } => std.f64.NAN }
+}
+
+/// pandas 2.2 `precise_xstrtod`, the default float parser of `read_csv`. It is
+/// not correctly rounded, and PINTS round-trips its p-values through it.
+pub fn pandas_strtod(text: [u8]) -> f64 {
+    let n = text.len()
+    if n == 0 { return std.f64.NAN }
+    let i: u64 = 0
+    let negative = false
+    if text[i] == '-' || text[i] == '+' {
+        negative = text[i] == '-'
+        i += 1
+    }
+    if i < n && (text[i] == 'i' || text[i] == 'n') {
+        if text[i] == 'n' { return std.f64.NAN }
+        return if negative { std.f64.NEG_INFINITY } else { std.f64.INFINITY }
+    }
+    let number = 0.0f64
+    let exponent: i64 = 0
+    let digits: u64 = 0
+    let decimals: i64 = 0
+    while i < n && text[i] >= '0' && text[i] <= '9' {
+        if digits < 17 {
+            number = number * 10.0 + (text[i] - '0').to_f64()
+            digits += 1
+        } else {
+            exponent += 1
+        }
+        i += 1
+    }
+    if i < n && text[i] == '.' {
+        i += 1
+        while digits < 17 && i < n && text[i] >= '0' && text[i] <= '9' {
+            number = number * 10.0 + (text[i] - '0').to_f64()
+            i += 1
+            digits += 1
+            decimals += 1
+        }
+        if digits >= 17 {
+            while i < n && text[i] >= '0' && text[i] <= '9' { i += 1 }
+        }
+        exponent -= decimals
+    }
+    if negative { number = -number }
+    if i < n && (text[i] == 'e' || text[i] == 'E') {
+        i += 1
+        let sign: i64 = 1
+        if i < n && (text[i] == '-' || text[i] == '+') {
+            if text[i] == '-' { sign = -1 }
+            i += 1
+        }
+        let e: i64 = 0
+        while i < n && text[i] >= '0' && text[i] <= '9' {
+            e = e * 10 + (text[i] - '0').to_i64()
+            i += 1
+        }
+        exponent += sign * e
+    }
+    if exponent > POW10_TEXT_LIMIT { return std.f64.INFINITY }
+    if exponent > 0 { return number * pow10_literal(exponent) }
+    if exponent < -POW10_TEXT_LIMIT {
+        if exponent < -616 { return 0.0 }
+        return number / pow10_literal(-POW10_TEXT_LIMIT - exponent) / pow10_literal(POW10_TEXT_LIMIT)
+    }
+    number / pow10_literal(-exponent)
+}
+
+/// What a float column looks like after `read_csv` and then `to_csv`.
+pub fn pandas_round_trip(x: f64) -> f64 {
+    let shown = py_repr(x)
+    pandas_strtod(shown)
+}
