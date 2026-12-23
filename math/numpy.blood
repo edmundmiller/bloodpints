@@ -65,8 +65,8 @@ priv fn sorted_f64(values: [f64]) -> Vec<f64> {
     s
 }
 
-// numpy's linear interpolation between order statistics of sorted data.
-priv fn np_quantile_sorted(sorted: [f64], q: f64) -> f64 {
+/// numpy's linear interpolation between order statistics of sorted data.
+pub fn np_quantile_sorted(sorted: [f64], q: f64) -> f64 {
     let n = sorted.len()
     if n == 0 { return std.f64.NAN }
     let virtual = (n - 1).to_f64() * q

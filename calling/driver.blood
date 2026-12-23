@@ -275,18 +275,24 @@ priv fn call_strand(log: Log, contigs: [Contig], order: [u64], spans: [Vec<Span>
     -> StrandResult needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } fails { PintsFailure } {
     let result = StrandResult { table: [], significant: 0 }
     let tested: u64 = 0
+    // Each contig's rows within the table, which grows in header order.
+    let rows_of: Vec<Span> = []
     for c in 0..contigs.len() {
-        if spans[c].is_empty() { continue }
-        tested += 1
-        test_contig(log, contigs[c], c, spans[c].view_of(), minus, config, mut result)
+        let first = result.table.len()
+        if !spans[c].is_empty() {
+            tested += 1
+            test_contig(log, contigs[c], c, spans[c].view_of(), minus, config, mut result)
+        }
+        rows_of.push(Span { start: first, end: result.table.len() })
     }
     if tested == 0 { fail PintsFailure { message: "No signal found across all chromosomes!" } }
 
     // Sort by contig name, keeping each contig's elements in position order.
     let ranked: Vec<Peak> = Vec.with_capacity(result.table.len())
     for rank in 0..order.len() {
-        for row in result.table {
-            if row.contig == order[rank] { ranked.push(Peak { contig: rank, element: row.element, pval: row.pval }) }
+        let range = rows_of[order[rank]]
+        for i in range.start..range.end {
+            ranked.push(Peak { contig: rank, element: result.table[i].element, pval: result.table[i].pval })
         }
     }
     let stratified = stratified_filtering(move ranked, config.filter)
