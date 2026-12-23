@@ -48,7 +48,7 @@ Input/Output:
   --save-to SAVE_TO     save peaks to this path (a folder), by default,
                         current folder (default: .)
   --file-prefix FILE_PREFIX
-                        prefix to all intermediate files (default: 1)
+                        prefix to all intermediate files (default: PID)
   --bw-pl [BW_PL ...]   Bigwig for plus strand. If you want to use bigwig
                         instead of BAM, please set bam_file to bigwig
                         (default: None)

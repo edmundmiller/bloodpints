@@ -1,0 +1,65 @@
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: Command
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: /opt/conda/bin/pints_caller --bam-file multi.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type GROseq --donor-tolerance 1 --ce-trigger 0 --peak-distance 0
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: input_bam(s): multi.bam (GROseq)
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: small_peak_threshold: 5
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: donor_tolerance: 1.0
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: chromosome_startswith: chr
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: thread_n: 4
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: Loading multi.bam...
+PINTS - Caller - 23-Dec-26 03:30:58 - INFO: multi.bam loaded.
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Working on sample 1
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Minimum mu in local environment 1.253742 (chrM)
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Peaks with densities higher than 1.496867449228374 (chrM) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Minimum mu in local environment 1.176231 (chr10)
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Peaks with densities higher than 2.060351280845029 (chr10) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Minimum mu in local environment 0.686330 (chr2)
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Peaks with densities higher than 1.406262395880806 (chr2) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Minimum mu in local environment 0.595000 (chr1)
+PINTS - Caller - 23-Dec-26 03:31:01 - INFO: Peaks with densities higher than 1.8502268958120154 (chr1) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:02 - INFO: Lambda for small peaks: 2.189135
+PINTS - Caller - 23-Dec-26 03:31:03 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:31:04 - INFO: Optimized filters from independent filtering: percentile 0.165000, rejection 24
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Minimum mu in local environment 1.239869 (chrM)
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Minimum mu in local environment 0.900000 (chr2)
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Minimum mu in local environment 0.650000 (chr10)
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Peaks with densities higher than 1.6666666666666665 (chr10) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Peaks with densities higher than 1.5965508699894295 (chr2) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Minimum mu in local environment 1.177447 (chr1)
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Peaks with densities higher than 1.383126364454692 (chr1) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:31:05 - INFO: Lambda for small peaks: 2.384377
+PINTS - Caller - 23-Dec-26 03:31:06 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:31:06 - INFO: Optimized filters from independent filtering: percentile 0.750000, rejection 10
+PINTS - Caller - 23-Dec-26 03:31:07 - INFO: Pairing peaks
+PINTS - Caller - 23-Dec-26 03:31:08 - INFO: Pairing finished on sample 1
+PINTS - Caller - 23-Dec-26 03:31:08 - INFO: Finished on sample 1
+PINTS - Caller - 23-Dec-26 03:31:08 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 23-Dec-26 03:31:08 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 23-Dec-26 03:31:08 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

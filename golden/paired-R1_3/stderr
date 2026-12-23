@@ -1,0 +1,54 @@
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: Command
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: /opt/conda/bin/pints_caller --bam-file paired.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type R1_3
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: input_bam(s): paired.bam (R1_3)
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: small_peak_threshold: 5
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: chromosome_startswith: chr
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: thread_n: 4
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: Loading paired.bam...
+PINTS - Caller - 23-Dec-26 03:28:45 - INFO: paired.bam loaded.
+PINTS - Caller - 23-Dec-26 03:28:47 - INFO: Working on sample 1
+PINTS - Caller - 23-Dec-26 03:28:47 - INFO: Minimum mu in local environment 0.222222 (chrX)
+PINTS - Caller - 23-Dec-26 03:28:47 - INFO: Minimum mu in local environment 0.256522 (chr1)
+PINTS - Caller - 23-Dec-26 03:28:48 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 23-Dec-26 03:28:49 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:28:49 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:28:51 - INFO: Minimum mu in local environment 0.252273 (chr1)
+PINTS - Caller - 23-Dec-26 03:28:51 - INFO: Minimum mu in local environment 0.328205 (chrX)
+PINTS - Caller - 23-Dec-26 03:28:51 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 23-Dec-26 03:28:52 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Pairing peaks
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Pairing finished on sample 1
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Finished on sample 1
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 23-Dec-26 03:28:53 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

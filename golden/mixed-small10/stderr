@@ -1,0 +1,54 @@
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: Command
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: /opt/conda/bin/pints_caller --bam-file mixed.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type GROseq --small-peak-threshold 10
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: input_bam(s): mixed.bam (GROseq)
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: small_peak_threshold: 10
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: chromosome_startswith: chr
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: thread_n: 4
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: Loading mixed.bam...
+PINTS - Caller - 23-Dec-26 03:30:33 - INFO: mixed.bam loaded.
+PINTS - Caller - 23-Dec-26 03:30:34 - INFO: Working on sample 1
+PINTS - Caller - 23-Dec-26 03:30:34 - INFO: Minimum mu in local environment 0.838145 (chr1)
+PINTS - Caller - 23-Dec-26 03:30:34 - INFO: Peaks with densities higher than 3.042199288003444 (chr1) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:30:38 - INFO: Lambda for small peaks: 4.326721
+PINTS - Caller - 23-Dec-26 03:30:38 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:30:39 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 25
+PINTS - Caller - 23-Dec-26 03:30:40 - INFO: Minimum mu in local environment 0.231373 (chr1)
+PINTS - Caller - 23-Dec-26 03:30:40 - INFO: Peaks with densities higher than 1.5468799457522868 (chr1) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:30:40 - INFO: Lambda for small peaks: 3.547129
+PINTS - Caller - 23-Dec-26 03:30:40 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 23-Dec-26 03:30:41 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 15
+PINTS - Caller - 23-Dec-26 03:30:41 - INFO: Pairing peaks
+PINTS - Caller - 23-Dec-26 03:30:42 - INFO: Pairing finished on sample 1
+PINTS - Caller - 23-Dec-26 03:30:42 - INFO: Finished on sample 1
+PINTS - Caller - 23-Dec-26 03:30:42 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 23-Dec-26 03:30:42 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 23-Dec-26 03:30:42 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

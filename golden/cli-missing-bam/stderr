@@ -1,0 +1,36 @@
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: Command
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: /opt/conda/bin/pints_caller --file-prefix p --bam-file absent.bam --dont-check-updates
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: input_bam(s): absent.bam (CoPRO)
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: small_peak_threshold: 5
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: chromosome_startswith: chr
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 03:32:11 - INFO: thread_n: 1
+PINTS - Caller - 23-Dec-26 03:32:11 - ERROR: Cannot find input bam file absent.bam

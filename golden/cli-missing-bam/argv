@@ -1,0 +1,5 @@
+--file-prefix
+p
+--bam-file
+absent.bam
+--dont-check-updates

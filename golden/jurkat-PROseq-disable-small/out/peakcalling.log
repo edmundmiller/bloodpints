@@ -1,0 +1,51 @@
+PINTS - Caller - 2026-12-23 03:26:47,512 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 2026-12-23 03:26:47,513 - INFO: Command
+PINTS - Caller - 2026-12-23 03:26:47,513 - INFO: /opt/conda/bin/pints_caller --bam-file jurkat.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type PROseq --chromosome-start-with chr21 --disable-small
+PINTS - Caller - 2026-12-23 03:26:47,513 - INFO: Parameters
+PINTS - Caller - 2026-12-23 03:26:47,513 - INFO: input_bam(s): jurkat.bam (PROseq)
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: save_to: .
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: file_prefix: p
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: seq_rc: False
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: filters: []
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: fdr_target: 0.1
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: close_threshold: 300
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: stringent_pairs_only: False
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: mapq_threshold: 30
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: small_peak_threshold: 5
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: keep_sticks: True
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: model: ZIP
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 2026-12-23 03:26:47,514 - INFO: disable_ler: False
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: enable_eler: True
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: disable_small: True
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: epig_annotation: None
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: chromosome_startswith: chr21
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: output_chrom_size: True
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: disable_qc: False
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: strict_qc: False
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: output_diagnostics: False
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: borrow_info_reps: True
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: thread_n: 4
+PINTS - Caller - 2026-12-23 03:26:47,515 - INFO: Loading jurkat.bam...
+PINTS - Caller - 2026-12-23 03:26:47,978 - INFO: jurkat.bam loaded.
+PINTS - Caller - 2026-12-23 03:26:54,648 - INFO: Working on sample 1
+PINTS - Caller - 2026-12-23 03:26:55,071 - INFO: Minimum mu in local environment 0.228653 (chr21)
+PINTS - Caller - 2026-12-23 03:26:55,313 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 2026-12-23 03:26:55,985 - INFO: Optimized filters from independent filtering: percentile 0.715000, rejection 2
+PINTS - Caller - 2026-12-23 03:26:56,696 - INFO: Minimum mu in local environment 0.164667 (chr21)
+PINTS - Caller - 2026-12-23 03:26:56,697 - INFO: Peaks with densities higher than 1.9674595173676064 (chr21) will be considered as candidate peaks in local background
+PINTS - Caller - 2026-12-23 03:26:57,200 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 2026-12-23 03:26:58,434 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 4
+PINTS - Caller - 2026-12-23 03:26:58,855 - INFO: Pairing peaks
+PINTS - Caller - 2026-12-23 03:26:59,089 - INFO: Pairing finished on sample 1
+PINTS - Caller - 2026-12-23 03:26:59,090 - INFO: Finished on sample 1
+PINTS - Caller - 2026-12-23 03:26:59,090 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 2026-12-23 03:26:59,090 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 2026-12-23 03:26:59,090 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

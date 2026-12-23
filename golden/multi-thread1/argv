@@ -1,0 +1,11 @@
+--bam-file
+multi.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+1
+--dont-check-updates
+--exp-type
+GROseq

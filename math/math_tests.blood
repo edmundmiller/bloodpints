@@ -1,0 +1,43 @@
+namespace bloodpints
+
+// Expected values come from the oracle container (numpy 2.1.1, pandas 2.2.3).
+
+test "pandas read_csv parsing is not correctly rounded" {
+    // Leading zeros use up its 17 significant digits.
+    assert py_repr(pandas_strtod("0.000123456789012345678")) == "0.0001234567890123"
+    assert pandas_strtod("0.0633527328001402").to_bits() == 0x3fb037e27b7d23e0
+    assert pandas_strtod("2.316000542942525e-21").to_bits() == 0x3ba5dfbee6cc7adb
+}
+
+test "py_repr lays digits out like Python" {
+    assert py_repr(1.0) == "1.0"
+    assert py_repr(0.1) == "0.1"
+    assert py_repr(0.0001) == "0.0001"
+    assert py_repr(0.00001) == "1e-05"
+    assert py_repr(1.5e-7) == "1.5e-07"
+    assert py_repr(1.0e16) == "1e+16"
+    assert py_repr(123456789012.5) == "123456789012.5"
+    assert py_repr(2.316000542942525e-21) == "2.316000542942525e-21"
+    assert py_repr(0.0 - 0.0 * 1.0) == "0.0"
+    assert py_repr(std.f64.NAN) == "nan"
+}
+
+test "percent f rounds the exact binary value" {
+    assert py_fixed6(0.0000005) == "0.000000"
+    assert py_fixed6(0.0000015) == "0.000002"
+    assert py_fixed6(2.5) == "2.500000"
+}
+
+test "np_sum rounds like numpy's buffered pairwise sum" {
+    let x: Vec<f64> = [0.1f64 for _ in 0..20000u64]
+    for i in 0..20000u64 {
+        if i % 7 == 0 { x[i] = (i % 13).to_f64() * 0.1 + 0.05 }
+    }
+    assert np_sum(x.view_of()).to_bits() == 0x40abe6999999999c
+}
+
+test "poisson sf floors k and clips" {
+    assert poisson_sf(-1.0, 2.0) == 1.0
+    assert poisson_sf(3.9, 0.0) == 0.0
+    assert poisson_sf(2.9, 1.5) == poisson_sf(2.0, 1.5)
+}

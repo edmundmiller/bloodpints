@@ -81,9 +81,15 @@ pub fn py_repr(x: f64) -> str {
     ascii_str(out)
 }
 
-// Everything built here is ASCII.
+// Everything built here is ASCII, so this cannot fail.
 priv fn ascii_str(b: std.bytes.Bytes) -> str {
-    std.text.from_utf8_slice(b.view_of()) catch { std.Malformed { .. } => "" }
+    let text = std.text.from_utf8_slice(b.view_of()) catch {
+        std.Malformed { .. } => {
+            assert false
+            return "nan"
+        },
+    }
+    text
 }
 
 /// C / Python "%f": six decimals, exact binary value, ties to even.

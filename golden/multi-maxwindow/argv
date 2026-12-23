@@ -1,0 +1,17 @@
+--bam-file
+multi.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+4
+--dont-check-updates
+--exp-type
+GROseq
+--max-window-size
+60
+--div-size-min
+90
+--summit-dist-min
+40

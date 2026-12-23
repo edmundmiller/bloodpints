@@ -1,0 +1,54 @@
+PINTS - Caller - 2026-12-23 03:26:26,908 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: Command
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: /opt/conda/bin/pints_caller --bam-file jurkat.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type PROseq --chromosome-start-with chr21
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: Parameters
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: input_bam(s): jurkat.bam (PROseq)
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: save_to: .
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: file_prefix: p
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: seq_rc: False
+PINTS - Caller - 2026-12-23 03:26:26,909 - INFO: filters: []
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: fdr_target: 0.1
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: close_threshold: 300
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: stringent_pairs_only: False
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: mapq_threshold: 30
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: small_peak_threshold: 5
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: keep_sticks: True
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: model: ZIP
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: disable_ler: False
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: enable_eler: True
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: disable_small: False
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: epig_annotation: None
+PINTS - Caller - 2026-12-23 03:26:26,910 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: chromosome_startswith: chr21
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: output_chrom_size: True
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: disable_qc: False
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: strict_qc: False
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: output_diagnostics: False
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: borrow_info_reps: True
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: thread_n: 4
+PINTS - Caller - 2026-12-23 03:26:26,911 - INFO: Loading jurkat.bam...
+PINTS - Caller - 2026-12-23 03:26:27,211 - INFO: jurkat.bam loaded.
+PINTS - Caller - 2026-12-23 03:26:33,848 - INFO: Working on sample 1
+PINTS - Caller - 2026-12-23 03:26:34,178 - INFO: Minimum mu in local environment 0.228653 (chr21)
+PINTS - Caller - 2026-12-23 03:26:34,369 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 2026-12-23 03:26:34,975 - INFO: Optimized filters from independent filtering: percentile 0.975000, rejection 2
+PINTS - Caller - 2026-12-23 03:26:35,414 - INFO: Optimized filters from independent filtering: percentile 0.715000, rejection 2
+PINTS - Caller - 2026-12-23 03:26:36,061 - INFO: Minimum mu in local environment 0.164667 (chr21)
+PINTS - Caller - 2026-12-23 03:26:36,062 - INFO: Peaks with densities higher than 1.9674595173676064 (chr21) will be considered as candidate peaks in local background
+PINTS - Caller - 2026-12-23 03:26:36,522 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 2026-12-23 03:26:37,765 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 2026-12-23 03:26:38,616 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 4
+PINTS - Caller - 2026-12-23 03:26:38,824 - INFO: Pairing peaks
+PINTS - Caller - 2026-12-23 03:26:39,125 - INFO: Pairing finished on sample 1
+PINTS - Caller - 2026-12-23 03:26:39,128 - WARNING: The proportion of significant short peaks is relatively high, which usually indicates the cap-selection process didn't work well as expected. To reduce false positives, please consider increasing the value of --top-peak-threshold (current: 0.75) to 0.85 or using --disable-small to remove all significant short peaks.
+PINTS - Caller - 2026-12-23 03:26:39,129 - INFO: Finished on sample 1
+PINTS - Caller - 2026-12-23 03:26:39,129 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 2026-12-23 03:26:39,129 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 2026-12-23 03:26:39,129 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

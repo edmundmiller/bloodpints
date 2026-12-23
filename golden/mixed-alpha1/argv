@@ -1,0 +1,17 @@
+--bam-file
+mixed.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+4
+--dont-check-updates
+--exp-type
+GROseq
+--donor-tolerance
+1
+--ce-trigger
+0
+--peak-distance
+0

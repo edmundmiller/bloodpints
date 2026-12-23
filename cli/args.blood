@@ -300,8 +300,8 @@ pub fn Namespace.words_of(n: Namespace, dest: str) -> Option<Vec<str>> {
 }
 
 /// Python's `str(value)` for one namespace entry.
-pub fn python_str(value: Value) -> str {
-    match value {
+pub fn python_str(option: Value) -> str {
+    match option {
         .Unset => "None",
         .Text { value } => value.clone(),
         .Number { value } => "$value",

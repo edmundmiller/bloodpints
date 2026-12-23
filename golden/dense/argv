@@ -1,0 +1,11 @@
+--bam-file
+dense.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+4
+--dont-check-updates
+--exp-type
+GROseq

@@ -1,0 +1,17 @@
+--bam-file
+multi.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+4
+--dont-check-updates
+--exp-type
+GROseq
+--alpha
+0.0
+--ce-trigger
+10
+--peak-distance
+5

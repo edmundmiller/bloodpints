@@ -150,13 +150,9 @@ pub fn load_coverage(path: str, rule: ReadRule, mapq: i64, prefix: str, filters:
     }
     if loader.problem is .Some(message) { fail InputError { message: message.clone() } }
     let Loader { contigs, plus, minus, .. } = move loader
-    plus.reverse()
-    minus.reverse()
-    for contig in mut contigs {
-        let forward = plus.pop() catch { std.NotFound { .. } => [] }
-        let backward = minus.pop() catch { std.NotFound { .. } => [] }
-        contig.plus = run_length(mut forward)
-        contig.minus = run_length(mut backward)
+    for i in 0..contigs.len() {
+        contigs[i].plus = run_length(mut plus[i])
+        contigs[i].minus = run_length(mut minus[i])
     }
     contigs
 }

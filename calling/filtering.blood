@@ -78,6 +78,7 @@ priv fn adjust_sorted(p: [f64], alpha: f64, method: Adjust, mut out: Vec<f64>) {
 }
 
 /// Result of one independent_filtering call: padj is written into the rows.
+@derive(Copy)
 pub struct Filtered { pub percentile: f64, pub rejected: u64 }
 
 /// Set `padj` on `rows[members]` with independent filtering on read counts.
@@ -150,6 +151,9 @@ pub fn independent_filtering(mut rows: Vec<Peak>, members: [u64], fdr_target: f6
     Filtered { percentile: first_best.to_f64() * 0.005, rejected: first_best_rejected }
 }
 
+// independent_filtering's own default.
+priv const DEFAULT_FDR_TARGET: f64 = 0.1
+
 /// Options of stratified_filtering.
 @derive(Copy)
 pub struct FilterRule {
@@ -213,7 +217,9 @@ pub fn stratified_filtering(move rows: Vec<Peak>, rule: FilterRule) -> Stratifie
             if rows[i].padj < rule.fdr_target { small_significant += 1 }
         }
     }
-    let result = independent_filtering(mut rows, big.view_of(), rule.fdr_target, rule.method)
+    // PINTS bug kept: peak_calling pops fdr_target out of kwargs, so this call
+    // always filters at the default, whatever --fdr-target says.
+    let result = independent_filtering(mut rows, big.view_of(), DEFAULT_FDR_TARGET, rule.method)
     messages.push(filtering_message(result))
 
     if !rule.disable_small && !rule.disable_qc {

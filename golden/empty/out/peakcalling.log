@@ -1,0 +1,39 @@
+PINTS - Caller - 2026-12-23 03:27:27,918 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: Command
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: /opt/conda/bin/pints_caller --bam-file empty.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type GROseq
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: Parameters
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: input_bam(s): empty.bam (GROseq)
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: save_to: .
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: file_prefix: p
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: seq_rc: False
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: filters: []
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: fdr_target: 0.1
+PINTS - Caller - 2026-12-23 03:27:27,920 - INFO: close_threshold: 300
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: stringent_pairs_only: False
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: mapq_threshold: 30
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: small_peak_threshold: 5
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: keep_sticks: True
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: model: ZIP
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: disable_ler: False
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: enable_eler: True
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: disable_small: False
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: epig_annotation: None
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: chromosome_startswith: chr
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: output_chrom_size: True
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: disable_qc: False
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: strict_qc: False
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: output_diagnostics: False
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: borrow_info_reps: True
+PINTS - Caller - 2026-12-23 03:27:27,921 - INFO: thread_n: 4
+PINTS - Caller - 2026-12-23 03:27:27,922 - INFO: Loading empty.bam...
+PINTS - Caller - 2026-12-23 03:27:27,952 - INFO: empty.bam loaded.
+PINTS - Caller - 2026-12-23 03:27:28,004 - INFO: Working on sample 1
+PINTS - Caller - 2026-12-23 03:27:28,048 - ERROR: No signal found across all chromosomes!

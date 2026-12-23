@@ -63,7 +63,23 @@ def gen(n):
         out.append("fixed6 %s" % hexf(x))
         text = repr(x) if i % 3 else repr(rng.random() * 10.0 ** rng.randint(-30, 5))
         out.append("parse %s" % text)
+    for i in range(400):
+        size = rng.choice([1, 5, 16, 17, 18, 40, 100, 1000])
+        distinct = rng.choice([1, 2, 3, size // 2 + 1, size * 4])
+        starts = [rng.randrange(distinct) for _ in range(size)]
+        if i % 5 == 0:
+            starts.sort(reverse=i % 10 == 0)
+        if i % 7 == 0:  # organ pipe, to push introsort towards its depth limit
+            starts = sorted(starts)[::2] + sorted(starts)[1::2][::-1]
+        out.append("bedsort %s" % ",".join(map(str, starts)))
     sys.stdout.write("\n".join(out) + "\n")
+
+
+def bedtools_order(starts):
+    import subprocess
+    bed = "".join("chr1\t%s\t%d\t%d\n" % (s, int(s) + 1, i) for i, s in enumerate(starts.split(",")))
+    done = subprocess.run(["bedtools", "sort", "-i", "stdin"], input=bed, capture_output=True, text=True, check=True)
+    return ",".join(line.split("\t")[3] for line in done.stdout.splitlines())
 
 
 def oracle():
@@ -86,6 +102,8 @@ def oracle():
         name = p[0]
         if name == "parse":
             out.append(hexf(next(parsed_values)))
+        elif name == "bedsort":
+            out.append(bedtools_order(p[1]))
         elif name == "sf":
             out.append(hexf(next(sf_values)))
         elif name == "repr":

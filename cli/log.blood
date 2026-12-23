@@ -36,7 +36,10 @@ priv fn emit(log: Log, level: str, message: str) needs { std.sys.Fs, std.sys.Clo
     let date = std.time.format_civil(now, "%Y-%m-%d %H:%M:%S")
     let millis = std.time.format_civil(now, "%N")
     let line = "PINTS - Caller - $date,${millis[..3]} - $level: $message\n"
-    std.sys.Fs.write_all(log.file, std.bytes.of_str(line).view_of()) catch { std.sys.IoError { .. } => {} }
+    std.sys.Fs.write_all(log.file, std.bytes.of_str(line).view_of()) catch {
+        // Python's logging reports a failed handler and carries on.
+        std.sys.IoError { .. } => std.sys.Stdio.eprintln("--- Logging error: cannot write the log file ---"),
+    }
     let short = std.time.format_civil(now, "%d-%b-%y %H:%M:%S")
     std.sys.Stdio.eprintln("PINTS - Caller - $short - $level: $message")
 }

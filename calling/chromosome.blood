@@ -81,15 +81,23 @@ pub struct Thresholds {
     pub messages: Vec<str> = []
 }
 
+/// The options that shape the thresholds.
+@derive(Copy)
+pub struct ThresholdRule {
+    pub min_mu_percent: f64
+    pub disable_qc: bool
+    pub enhanced: bool
+    pub eler_lower_bound: f64
+}
+
 /// `fitted` holds the ZIP rates in element order.
-pub fn thresholds(fitted: [f64], contig: str, min_mu_percent: f64, disable_qc: bool, enhanced: bool,
-    eler_lower_bound: f64) -> Thresholds {
-    let out = Thresholds { enhanced }
+pub fn thresholds(fitted: [f64], contig: str, rule: ThresholdRule) -> Thresholds {
+    let out = Thresholds { enhanced: rule.enhanced }
     if fitted.len() == 0 { return out }
     let sorted: Vec<f64> = Vec.with_capacity(fitted.len())
     for v in fitted { sorted.push(v) }
     sorted.sort_by() { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
-    let floor = np_quantile(sorted.view_of(), min_mu_percent)
+    let floor = np_quantile(sorted.view_of(), rule.min_mu_percent)
     // First point of linspace(0, 1, 21) whose quantile exceeds 0.5.
     let suggestion = 1.0f64
     for k in 0..21u64 {
@@ -99,14 +107,14 @@ pub fn thresholds(fitted: [f64], contig: str, min_mu_percent: f64, disable_qc: b
             break
         }
     }
-    if !disable_qc && floor < 0.5 && sorted.len() > 1000 {
+    if !rule.disable_qc && floor < 0.5 && sorted.len() > 1000 {
         floor = np_quantile(sorted.view_of(), suggestion)
         out.override_quantile = .Some(suggestion)
     }
     let ys: Vec<f64> = []
     let xs: Vec<f64> = []
     for v in sorted {
-        if v >= eler_lower_bound {
+        if v >= rule.eler_lower_bound {
             ys.push(glibc_log1p(v))
             xs.push(glibc_log10(xs.len().to_f64() + 1.0))
         }

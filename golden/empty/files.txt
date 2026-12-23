@@ -1,0 +1,5 @@
+p_0_mn_chr1.npy
+p_0_mn_chr2.npy
+p_0_pl_chr1.npy
+p_0_pl_chr2.npy
+peakcalling.log

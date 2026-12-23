@@ -1,0 +1,55 @@
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: Command
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: /opt/conda/bin/pints_caller --bam-file cd4.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type PROcap --chromosome-start-with chr21
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: Parameters
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: input_bam(s): cd4.bam (PROcap)
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: save_to: .
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: file_prefix: p
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: seq_rc: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: filters: []
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: fdr_target: 0.1
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: close_threshold: 300
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: stringent_pairs_only: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: mapq_threshold: 30
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: small_peak_threshold: 5
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: keep_sticks: True
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: model: ZIP
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: disable_ler: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: enable_eler: True
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: disable_small: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: epig_annotation: None
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: chromosome_startswith: chr21
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: output_chrom_size: True
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: disable_qc: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: strict_qc: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: output_diagnostics: False
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: borrow_info_reps: True
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: thread_n: 4
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: Loading cd4.bam...
+PINTS - Caller - 23-Dec-26 03:25:15 - INFO: cd4.bam loaded.
+PINTS - Caller - 23-Dec-26 03:25:24 - INFO: Working on sample 1
+PINTS - Caller - 23-Dec-26 03:25:25 - INFO: Minimum mu in local environment 0.225397 (chr21)
+PINTS - Caller - 23-Dec-26 03:25:25 - INFO: Peaks with densities higher than 2.6186243223617156 (chr21) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:25:29 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 23-Dec-26 03:25:30 - INFO: Optimized filters from independent filtering: percentile 0.990000, rejection 13
+PINTS - Caller - 23-Dec-26 03:25:31 - INFO: Optimized filters from independent filtering: percentile 0.500000, rejection 28
+PINTS - Caller - 23-Dec-26 03:25:35 - INFO: Minimum mu in local environment 0.200000 (chr21)
+PINTS - Caller - 23-Dec-26 03:25:35 - INFO: Peaks with densities higher than 1.5991519048323581 (chr21) will be considered as candidate peaks in local background
+PINTS - Caller - 23-Dec-26 03:25:44 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 23-Dec-26 03:25:45 - INFO: Optimized filters from independent filtering: percentile 0.990000, rejection 6
+PINTS - Caller - 23-Dec-26 03:25:46 - INFO: Optimized filters from independent filtering: percentile 0.525000, rejection 27
+PINTS - Caller - 23-Dec-26 03:25:46 - INFO: Pairing peaks
+PINTS - Caller - 23-Dec-26 03:25:47 - INFO: Pairing finished on sample 1
+PINTS - Caller - 23-Dec-26 03:25:47 - WARNING: The proportion of significant short peaks is relatively high, which usually indicates the cap-selection process didn't work well as expected. To reduce false positives, please consider increasing the value of --top-peak-threshold (current: 0.75) to 0.85 or using --disable-small to remove all significant short peaks.
+PINTS - Caller - 23-Dec-26 03:25:47 - INFO: Finished on sample 1
+PINTS - Caller - 23-Dec-26 03:25:47 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 23-Dec-26 03:25:47 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 23-Dec-26 03:25:47 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

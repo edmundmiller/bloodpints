@@ -248,8 +248,10 @@ priv fn test_contig(log: Log, contig: Contig, index: u64, spans: [Span], minus: 
         elements.push(s.element)
         if s.fitted is .Some(mu) { fitted.push(mu) }
     }
-    let limits = thresholds(fitted.view_of(), contig.name, config.min_mu_percent, config.disable_qc,
-        config.window.enhanced, config.eler_lower_bound)
+    let limits = thresholds(fitted.view_of(), contig.name, ThresholdRule {
+        min_mu_percent: config.min_mu_percent, disable_qc: config.disable_qc,
+        enhanced: config.window.enhanced, eler_lower_bound: config.eler_lower_bound,
+    })
     for message in limits.messages { log.info(message) }
     result.mmp = larger(result.mmp, limits.override_quantile)
     let rule = WindowRule {

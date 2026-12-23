@@ -1,0 +1,54 @@
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: PINTS version: 1.1.13
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: Command
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: /opt/conda/bin/pints_caller --bam-file paired.bam --save-to . --file-prefix p --thread 4 --dont-check-updates --exp-type R_5 --mapq-threshold 61
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: Parameters
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: input_bam(s): paired.bam (R_5)
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: save_to: .
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: file_prefix: p
+PINTS - Caller - 2026-12-23 03:29:13,741 - INFO: seq_rc: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: filters: []
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: adjust_method: fdr_bh
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: fdr_target: 0.1
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: close_threshold: 300
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: stringent_pairs_only: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: min_len_opposite_peaks: 0
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: mapq_threshold: 61
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: small_peak_threshold: 5
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: keep_sticks: True
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: donor_tolerance: 0.3
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: top_peak_threshold: 0.75
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: min_mu_percent: 0.1
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: model: ZIP
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: iqr_strategy: bgIQR
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: disable_ler: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: enable_eler: True
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: eler_lower_bound: 1.0
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: disable_small: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: epig_annotation: None
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: relaxed_fdr_target: 0.2
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: chromosome_startswith: chr
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: output_chrom_size: True
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: disable_qc: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: strict_qc: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: output_diagnostics: False
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: borrow_info_reps: True
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: thread_n: 4
+PINTS - Caller - 2026-12-23 03:29:13,742 - INFO: Loading paired.bam...
+PINTS - Caller - 2026-12-23 03:29:13,765 - INFO: paired.bam loaded.
+PINTS - Caller - 2026-12-23 03:29:15,197 - INFO: Working on sample 1
+PINTS - Caller - 2026-12-23 03:29:15,426 - INFO: Minimum mu in local environment 0.247984 (chrX)
+PINTS - Caller - 2026-12-23 03:29:15,508 - INFO: Minimum mu in local environment 0.244697 (chr1)
+PINTS - Caller - 2026-12-23 03:29:15,610 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 2026-12-23 03:29:16,503 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 2026-12-23 03:29:17,322 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 2026-12-23 03:29:17,828 - INFO: Minimum mu in local environment 0.246911 (chrX)
+PINTS - Caller - 2026-12-23 03:29:17,943 - INFO: Minimum mu in local environment 0.200461 (chr1)
+PINTS - Caller - 2026-12-23 03:29:18,043 - INFO: Lambda for small peaks: 1.000000
+PINTS - Caller - 2026-12-23 03:29:18,670 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 2026-12-23 03:29:19,181 - INFO: Optimized filters from independent filtering: percentile 0.000000, rejection 0
+PINTS - Caller - 2026-12-23 03:29:19,428 - INFO: Pairing peaks
+PINTS - Caller - 2026-12-23 03:29:19,477 - INFO: Pairing finished on sample 1
+PINTS - Caller - 2026-12-23 03:29:19,479 - INFO: Finished on sample 1
+PINTS - Caller - 2026-12-23 03:29:19,479 - INFO: Divergent peaks were saved to ./p_1_divergent_peaks.bed
+PINTS - Caller - 2026-12-23 03:29:19,479 - INFO: Bidirectional peaks were saved to ./p_1_bidirectional_peaks.bed
+PINTS - Caller - 2026-12-23 03:29:19,479 - INFO: Significant peaks which failed to pair were saved to ./p_1_unidirectional_peaks.bed

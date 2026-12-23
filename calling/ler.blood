@@ -184,6 +184,7 @@ pub fn plan_ler(elements: [Element], length: u64, rule: WindowRule) -> Vec<LerJo
 }
 
 /// Verdicts for one job's sub-peaks, left side first: (key, is a real peak).
+@derive(Copy)
 pub struct LerVerdict { pub key: u64, pub real: bool }
 
 /// The candidate branch of bgIQR.remove_peaks_in_local_env.

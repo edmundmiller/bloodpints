@@ -1,0 +1,6 @@
+p_1_bidirectional_peaks.bed
+p_1_divergent_peaks.bed
+p_1_mn_subpeaks_chr21.bed.gz.csi
+p_1_pl_subpeaks_chr21.bed.gz.csi
+p_1_unidirectional_peaks.bed
+peakcalling.log

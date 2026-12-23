@@ -1,0 +1,34 @@
+namespace bloodpints
+
+priv fn usage_message(argv: Vec<str>) -> str {
+    let _ = parse_args(argv.view_of()) catch {
+        UsageError { message } => return message.clone(),
+    }
+    "accepted"
+}
+
+test "argparse abbreviations, attached values and lists" {
+    let .Run { args } = parse_args(["--file-p=x", "--exp", "PROseq", "-fchrM", "--thread", "-2"])? else {
+        assert false
+        return
+    }
+    assert python_str(args.values[1]) == "."
+    assert (args.text_of("file_prefix") ?? "") == "x"
+    assert (args.text_of("bam_parser") ?? "") == "PROseq"
+    assert args.number_of("thread_n") == -2
+    let .Some(filters) = args.words_of("filters") else { assert false; return }
+    assert filters.len() == 1 && filters[0] == "chrM"
+}
+
+test "argparse errors" {
+    assert usage_message(["--bam-file", "x"]) == "the following arguments are required: --file-prefix"
+    assert usage_message(["--file-prefix"]) == "argument --file-prefix: expected one argument"
+    assert usage_message(["--file-prefix", "p", "--ct-bw", "a"]) == "ambiguous option: --ct-bw could match --ct-bw-pl, --ct-bw-mn"
+    assert usage_message(["--file-prefix", "p", "--nope", "1"]) == "unrecognized arguments: --nope 1"
+}
+
+test "os.path.join" {
+    assert path_join(".", "p") == "./p"
+    assert path_join("out/", "p") == "out/p"
+    assert path_join("out", "/abs/p") == "/abs/p"
+}

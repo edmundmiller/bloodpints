@@ -1,0 +1,15 @@
+--bam-file
+mixed.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+4
+--dont-check-updates
+--exp-type
+GROseq
+--close-threshold
+1000
+--min-length-opposite-peaks
+10

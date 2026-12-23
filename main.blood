@@ -12,6 +12,11 @@ priv fn print(text: str) -> u8 needs { std.sys.Stdio } {
     0
 }
 
+// argparse's default for --file-prefix is the PID, and the help shows it.
+priv fn help_text() -> str {
+    HELP_TEXT.replace("(default: PID)", "(default: ${std.os.current_pid()})")
+}
+
 // Set up logging, then run; every failure is logged and exits 1.
 priv fn run(args: Namespace, command: str)
     -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
@@ -69,7 +74,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdi
     let command = name.clone()
     for word in argv { command = "$command $word" }
     match move parsed {
-        .Help => print(HELP_TEXT),
+        .Help => print(help_text()),
         .Version => print("$PINTS_VERSION\n"),
         .Run { args } => {
             provide { std.tasks.PoolTasks } { return run(args, command) }

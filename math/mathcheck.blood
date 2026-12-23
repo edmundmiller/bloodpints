@@ -27,6 +27,27 @@ priv fn mathcheck_line(mut out: std.bytes.Bytes, line: str) {
         out.push_byte('\n')
         return
     }
+    if name == "bedsort" {
+        // "bedsort s1,s2,...": the order bedtools sort leaves equal starts in.
+        let keys: Vec<SortKey> = []
+        for text in parts[1].split(",") {
+            let start = std.num.parse_u64(text) catch {
+                std.Malformed { .. } => {
+                    out.push_str("bad input\n")
+                    return
+                },
+                std.Overflow {} => {
+                    out.push_str("bad input\n")
+                    return
+                },
+            }
+            keys.push(SortKey { start, index: keys.len() })
+        }
+        std_sort_by_start(mut keys.items.slice_mut(0, keys.len()))
+        out.push_str(std.text.join(["${k.index}" for k in keys], ","))
+        out.push_byte('\n')
+        return
+    }
     let a = f64.from_bits(hex_value(parts[1]))
     let b = if parts.len() > 2 { f64.from_bits(hex_value(parts[2])) } else { 0.0 }
     if name == "repr" {

@@ -1,0 +1,15 @@
+--bam-file
+mixed.bam
+--save-to
+.
+--file-prefix
+p
+--thread
+4
+--dont-check-updates
+--exp-type
+GROseq
+--top-peak-threshold
+0.9
+--min-mu-percent
+0.5

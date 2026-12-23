@@ -1,0 +1,11 @@
+p_0_mn_chr1.npy
+p_0_mn_chr2.npy
+p_0_pl_chr1.npy
+p_0_pl_chr2.npy
+p_1_pl.bed.gz
+p_1_pl.bed.gz.csi
+p_1_pl_subpeaks_chr1.bed.gz
+p_1_pl_subpeaks_chr1.bed.gz.csi
+p_pl_subpeaks_chr1.bed.gz
+p_pl_subpeaks_chr1.bed.gz.csi
+peakcalling.log
