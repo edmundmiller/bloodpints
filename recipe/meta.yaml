@@ -1,0 +1,78 @@
+{% set name = "bloodpints" %}
+{% set version = "0.1.0" %}
+{% set blood = "0.0.19" %}
+{% set blood_url = "https://github.com/anomalyco/blood/releases/download/v" ~ blood ~ "/blood-" ~ blood %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+  # TODO(lead): after tagging v0.1.0, set sha256 to that of this tarball.
+  - url: https://github.com/edmundmiller/{{ name }}/archive/refs/tags/v{{ version }}.tar.gz
+    sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    folder: src
+  # The Blood compiler (not packaged on conda-forge), used only at build time.
+  - url: {{ blood_url }}-linux-x86_64.tar.gz  # [linux and x86_64]
+    sha256: 1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  # [linux and x86_64]
+    folder: blood  # [linux and x86_64]
+  - url: {{ blood_url }}-linux-arm64.tar.gz  # [linux and aarch64]
+    sha256: 248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90  # [linux and aarch64]
+    folder: blood  # [linux and aarch64]
+  - url: {{ blood_url }}-macos-arm64.tar.gz  # [osx and arm64]
+    sha256: 7cbb55dae59d7224e2d1fb1c6a204a4d360105c258f7a8a0e463637ced922128  # [osx and arm64]
+    folder: blood  # [osx and arm64]
+
+build:
+  number: 0
+  skip: true  # [osx and x86_64]
+  run_exports:
+    - {{ pin_subpackage(name, max_pin="x.x") }}
+
+requirements:
+  build:
+    - {{ compiler('c') }}
+    - {{ stdlib('c') }}
+    - clang >=16  # [linux]
+    - lld  # [linux]
+  run_constrained:
+    # Both provide bin/pints_caller.
+    - pypints <0.0a0
+
+test:
+  source_files:
+    - src/golden/inputs/multi.bam
+    - src/golden/multi/out
+  commands:
+    - test "$(bloodpints --version)" = "{{ version }}"
+    - test "$(bloodpints --upstream-version)" = "1.1.13"
+    - test "$(pints_caller --version)" = "1.1.13"
+    - test -L "$PREFIX/bin/pints_caller"
+    - cd src/golden/inputs
+    - pints_caller --bam-file multi.bam --file-prefix p --thread 1 --dont-check-updates --exp-type GROseq
+    - cmp p_1_bidirectional_peaks.bed ../multi/out/p_1_bidirectional_peaks.bed
+    - cmp p_1_divergent_peaks.bed ../multi/out/p_1_divergent_peaks.bed
+    - cmp p_1_unidirectional_peaks.bed ../multi/out/p_1_unidirectional_peaks.bed
+
+about:
+  home: https://github.com/edmundmiller/bloodpints
+  dev_url: https://github.com/edmundmiller/bloodpints
+  license: GPL-3.0-only
+  license_family: GPL3
+  license_file:
+    - src/LICENSE
+    - src/THIRD-PARTY-NOTICES.md
+  summary: Native drop-in replacement for PINTS's pints_caller, a peak caller for nascent transcript data.
+  description: |
+    bloodpints reproduces the peak calls of pypints 1.1.13 `pints_caller` on
+    BAM input, byte for byte on its test cases, without Python. It installs
+    `bloodpints` and a `pints_caller` symlink.
+
+extra:
+  additional-platforms:
+    - linux-aarch64
+    - osx-arm64
+  identifiers:
+    - doi:10.1038/s41587-022-01211-7
+  recipe-maintainers:
+    - edmundmiller
