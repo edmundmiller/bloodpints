@@ -32,3 +32,15 @@ CC="$cc" JOBS="${CPU_COUNT}" sh "$SRC_DIR/src/ir/${target_platform}/bootstrap.sh
 install -d "$PREFIX/bin"
 install -m 755 "$SRC_DIR/src/ir/${target_platform}/blood0" "$PREFIX/bin/bloodpints"
 ln -s bloodpints "$PREFIX/bin/pints_caller"
+
+# Replay one golden case against the installed binary. This runs here rather than in test:,
+# because bioconda's mulled container test has no access to the source files.
+if [ "${build_platform}" = "${target_platform}" ]; then
+    work=$(mktemp -d)
+    (cd "$work" && "$PREFIX/bin/pints_caller" --bam-file "$SRC_DIR/src/golden/inputs/multi.bam" --file-prefix p \
+        --thread 1 --dont-check-updates --exp-type GROseq >/dev/null)
+    for k in bidirectional divergent unidirectional; do
+        cmp "$work/p_1_${k}_peaks.bed" "$SRC_DIR/src/golden/multi/out/p_1_${k}_peaks.bed"
+    done
+    rm -rf "$work"
+fi

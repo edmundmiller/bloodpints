@@ -30,21 +30,11 @@ requirements:
     - pypints <0.0a0
 
 test:
-  requires:
-    - diffutils  # [linux]
-  source_files:
-    - src/golden/inputs/multi.bam
-    - src/golden/multi/out
   commands:
     - test "$(bloodpints --version)" = "{{ version }}"
     - test "$(bloodpints --upstream-version)" = "1.1.13"
     - test "$(pints_caller --version)" = "1.1.13"
     - test -L "$PREFIX/bin/pints_caller"
-    - cd src/golden/inputs
-    - pints_caller --bam-file multi.bam --file-prefix p --thread 1 --dont-check-updates --exp-type GROseq
-    - cmp p_1_bidirectional_peaks.bed ../multi/out/p_1_bidirectional_peaks.bed
-    - cmp p_1_divergent_peaks.bed ../multi/out/p_1_divergent_peaks.bed
-    - cmp p_1_unidirectional_peaks.bed ../multi/out/p_1_unidirectional_peaks.bed
 
 about:
   home: https://github.com/edmundmiller/bloodpints
