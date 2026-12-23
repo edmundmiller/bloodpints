@@ -1,7 +1,7 @@
 """The oracle invocations kept as goldens: (name, input, extra pints_caller args).
 
-`input` is None, "inputs:<stem>" (golden/inputs) or "fixture:<stem>" (d0-data's
-nascent PINTS BAMs). The input is passed as `--bam-file <stem>.bam`.
+`input` is None, "inputs:<stem>" (golden/inputs) or "fixture:<stem>" (nf-core/nascent's merged test
+BAMs, see fetch_fixtures.sh). The input is passed as `--bam-file <stem>.bam`.
 """
 
 # What nf-core/nascent adds to every PINTS_CALLER command.

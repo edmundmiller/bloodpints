@@ -9,7 +9,7 @@ regenerates them.
 | file | content |
 |---|---|
 | `argv` | arguments, one per line |
-| `input` | `<path> <sha256> <size>`; `inputs/…` is committed here, `$NASCENT_BLOOD/…` is d0-data's |
+| `input` | `<path> <sha256> <size>`; `inputs/…` is committed here; `$NASCENT_BLOOD/…` are nf-core/nascent's merged test-profile BAMs, fetched by `scripts/fetch_fixtures.sh` |
 | `exit`, `stdout`, `stderr` | as captured |
 | `out/` | the three peak BEDs and the log (renamed `peakcalling.log`) |
 | `files.txt` | every file PINTS left behind |

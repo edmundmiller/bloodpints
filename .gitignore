@@ -1,4 +1,6 @@
 .blood/
 __pycache__/
-# The repository ignores *.log; golden logs are fixtures.
+/dist/
+/build/
+# Golden logs are fixtures.
 !golden/*/out/peakcalling.log

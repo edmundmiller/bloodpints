@@ -1,5 +1,5 @@
 // Vendored verbatim from bloodqc @ 16526480f1507f5852e00420f0b003db01e42b96
-// original: ~/src/seqera/bloodqc/bloodqc/bam/bam_pipeline.blood (do not edit; see vendor/README.md)
+// original: bloodqc/bam/bam_pipeline.blood (do not edit; see vendor/README.md)
 namespace bloodqc
 
 // The first job starts after the dictionary and is already inflated. All

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerate golden/ from the pinned oracle container. Needs docker and the
-# d0-data fixtures. Usage: make_golden.sh [case-name-substring]
+# fetch_fixtures.sh BAMs under $NASCENT_BLOOD. Usage: make_golden.sh [case-name-substring]
 set -euo pipefail
 pkg="$(cd "$(dirname "$0")/.." && pwd)"
 data="${NASCENT_BLOOD:-$HOME/data/nascent-blood}"

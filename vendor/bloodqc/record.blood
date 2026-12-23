@@ -1,5 +1,5 @@
 // Vendored verbatim from bloodqc @ 16526480f1507f5852e00420f0b003db01e42b96
-// original: ~/src/seqera/bloodqc/bloodqc/bam/record.blood (do not edit; see vendor/README.md)
+// original: bloodqc/bam/record.blood (do not edit; see vendor/README.md)
 namespace bloodqc
 
 /// One alignment body, excluding block_size. All slices borrow the input until

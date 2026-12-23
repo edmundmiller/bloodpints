@@ -1,5 +1,5 @@
 // Vendored verbatim from bloodqc @ 16526480f1507f5852e00420f0b003db01e42b96
-// original: ~/src/seqera/bloodqc/bloodqc/bam/aux.blood (do not edit; see vendor/README.md)
+// original: bloodqc/bam/aux.blood (do not edit; see vendor/README.md)
 namespace bloodqc
 
 /// Borrowed auxiliary value. Z/H exclude NUL; B includes subtype and u32 count.
